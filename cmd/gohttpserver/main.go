@@ -4,8 +4,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/codeskyblue/gohttpserver/pkg/config"
-	"github.com/codeskyblue/gohttpserver/pkg/server"
+	"gohttpserver/pkg/config"
+	"gohttpserver/pkg/server"
 )
 
 var (

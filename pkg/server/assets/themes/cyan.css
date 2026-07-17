@@ -1,31 +1,8 @@
-body {}
-
-td>a:hover {
-    color: #4cc0cf;
-    font-weight: normal;
-}
-
-td>a {
-    color: rgb(51, 51, 51);
-}
-
-a:hover {
-    font-weight: bold;
-}
-
-.navbar {
-    background-color: #00BCD4;
-    border-color: #0097A7;
-}
-
-.navbar .navbar-brand {
-    color: white;
-}
-
-.navbar {
-    border-radius: 0px;
-}
-
-.navbar-default ul.navbar-nav>li>a {
-    color: white;
+:root {
+    --accent: #0891b2;
+    --accent-rgb: 8, 145, 178;
+    --accent-strong: #0e7490;
+    --accent-soft: #ecfeff;
+    --nav-start: #164e63;
+    --nav-end: #0e7490;
 }

@@ -9,20 +9,24 @@ fi
 
 set -ex
 
+: "${DOCKER_USERNAME:?DOCKER_USERNAME is required}"
+IMAGE_NAME="${IMAGE_NAME:-gohttpserver}"
+IMAGE="${DOCKER_USERNAME}/${IMAGE_NAME}"
+
 if test $(uname) = "Linux"
 then
 	sed -i '/experimental/d' $HOME/.docker/config.json
 	sed -i '1a"experimental": "enabled",' $HOME/.docker/config.json
 fi
 
-docker manifest create codeskyblue/gohttpserver \
-  codeskyblue/gohttpserver:latest \
-  codeskyblue/gohttpserver:armhf
-docker manifest annotate codeskyblue/gohttpserver \
-  codeskyblue/gohttpserver:latest --os linux --arch amd64
-docker manifest annotate codeskyblue/gohttpserver \
-  codeskyblue/gohttpserver:armhf --os linux --arch arm --variant v7
-docker manifest push codeskyblue/gohttpserver
+docker manifest create "$IMAGE" \
+  "$IMAGE:latest" \
+  "$IMAGE:armhf"
+docker manifest annotate "$IMAGE" \
+  "$IMAGE:latest" --os linux --arch amd64
+docker manifest annotate "$IMAGE" \
+  "$IMAGE:armhf" --os linux --arch arm --variant v7
+docker manifest push "$IMAGE"
 
 # check again
-docker run mplatform/mquery codeskyblue/gohttpserver
+docker run mplatform/mquery "$IMAGE"

@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	openid "github.com/codeskyblue/openid-go"
 	"github.com/gorilla/sessions"
+	openid "github.com/yohcop/openid-go"
 )
 
 var (

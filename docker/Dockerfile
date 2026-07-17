@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM golang:1.26-alpine AS builder
-ARG GOPROXY=https://goproxy.cn,direct
+ARG GOPROXY=direct
 ENV GOPROXY=$GOPROXY
 WORKDIR /src
 COPY go.mod go.sum ./

@@ -31,7 +31,6 @@ const YAMLCONF = ".ghs.yml"
 const maxPlistResponseSize = 8 << 20
 const uploadMemoryLimit = 1 << 20
 const uploadStagingPrefix = ".gohttpserver-upload-"
-const defaultPlistProxy = "https://plistproxy.herokuapp.com/plist"
 
 var plistHTTPClient = &http.Client{Timeout: 30 * time.Second}
 
@@ -51,15 +50,14 @@ type IndexFileItem struct {
 }
 
 type HTTPStaticServer struct {
-	Root            string
-	Prefix          string
-	Upload          bool
-	Delete          bool
-	Title           string
-	Theme           string
-	PlistProxy      string
-	GoogleTrackerID string
-	AuthType        string
+	Root       string
+	Prefix     string
+	Upload     bool
+	Delete     bool
+	Title      string
+	Theme      string
+	PlistProxy string
+	AuthType   string
 
 	indexMu  sync.RWMutex
 	indexes  []IndexFileItem
@@ -470,7 +468,7 @@ func (s *HTTPStaticServer) genPlistLink(httpPlistLink string) (plistUrl string, 
 	// Maybe need a proxy, a little slowly now.
 	pp := s.PlistProxy
 	if pp == "" {
-		pp = defaultPlistProxy
+		return "", errors.New("plist proxy is not configured")
 	}
 	resp, err := plistHTTPClient.Get(httpPlistLink)
 	if err != nil {

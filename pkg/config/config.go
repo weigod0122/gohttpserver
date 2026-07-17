@@ -10,11 +10,6 @@ import (
 	"github.com/go-yaml/yaml"
 )
 
-const (
-	defaultOpenID     = "https://login.netease.com/openid"
-	defaultPlistProxy = "https://plistproxy.herokuapp.com/plist"
-)
-
 // Auth contains settings for the selected authentication mode.
 type Auth struct {
 	Type   string `yaml:"type"` // openid|http|oauth2-proxy
@@ -26,35 +21,31 @@ type Auth struct {
 
 // Config contains all runtime settings for the HTTP file server.
 type Config struct {
-	Addr            string `yaml:"addr"`
-	Port            int    `yaml:"port"`
-	Root            string `yaml:"root"`
-	Prefix          string `yaml:"prefix"`
-	HTTPAuth        string `yaml:"httpauth"`
-	Cert            string `yaml:"cert"`
-	Key             string `yaml:"key"`
-	CORS            bool   `yaml:"cors"`
-	Theme           string `yaml:"theme"`
-	XHeaders        bool   `yaml:"xheaders"`
-	Upload          bool   `yaml:"upload"`
-	Delete          bool   `yaml:"delete"`
-	PlistProxy      string `yaml:"plistproxy"`
-	Title           string `yaml:"title"`
-	Debug           bool   `yaml:"debug"`
-	GoogleTrackerID string `yaml:"google-tracker-id"`
-	Auth            Auth   `yaml:"auth"`
+	Addr       string `yaml:"addr"`
+	Port       int    `yaml:"port"`
+	Root       string `yaml:"root"`
+	Prefix     string `yaml:"prefix"`
+	HTTPAuth   string `yaml:"httpauth"`
+	Cert       string `yaml:"cert"`
+	Key        string `yaml:"key"`
+	CORS       bool   `yaml:"cors"`
+	Theme      string `yaml:"theme"`
+	XHeaders   bool   `yaml:"xheaders"`
+	Upload     bool   `yaml:"upload"`
+	Delete     bool   `yaml:"delete"`
+	PlistProxy string `yaml:"plistproxy"`
+	Title      string `yaml:"title"`
+	Debug      bool   `yaml:"debug"`
+	Auth       Auth   `yaml:"auth"`
 }
 
 // Default returns the configuration used when neither YAML nor flags override it.
 func Default() Config {
 	return Config{
-		Port:            8000,
-		Root:            "./",
-		Theme:           "black",
-		PlistProxy:      defaultPlistProxy,
-		Title:           "Go HTTP File Server",
-		GoogleTrackerID: "UA-81205425-2",
-		Auth:            Auth{OpenID: defaultOpenID},
+		Port:  8000,
+		Root:  "./",
+		Theme: "black",
+		Title: "Go HTTP File Server",
 	}
 }
 
@@ -109,7 +100,6 @@ func newApplication(cfg *Config, confPath *string, version string) *kingpin.Appl
 	app.Flag("debug", "enable debug mode").BoolVar(&cfg.Debug)
 	app.Flag("plistproxy", "plist proxy when server is not https").Short('p').StringVar(&cfg.PlistProxy)
 	app.Flag("title", "server title").StringVar(&cfg.Title)
-	app.Flag("google-tracker-id", "set to empty to disable it").StringVar(&cfg.GoogleTrackerID)
 	return app
 }
 

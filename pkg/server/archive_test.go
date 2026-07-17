@@ -14,7 +14,33 @@ func TestExtractFromZip(t *testing.T) {
 	buf := bytes.NewBuffer(nil)
 	err := ExtractFromZip(filepath.Join("..", "..", "testdata", "test.zip"), "**/foo.txt", buf)
 	assert.Nil(t, err)
-	t.Log("Content: " + buf.String())
+	assert.NotEmpty(t, buf.String())
+}
+
+func TestMatchArchivePath(t *testing.T) {
+	tests := []struct {
+		pattern string
+		name    string
+		want    bool
+	}{
+		{pattern: "foo.txt", name: "foo.txt", want: true},
+		{pattern: "**/foo.txt", name: "foo.txt", want: true},
+		{pattern: "**/foo.txt", name: "nested/deep/foo.txt", want: true},
+		{pattern: "assets/**/app.js", name: "assets/app.js", want: true},
+		{pattern: "assets/**/app.js", name: "assets/js/vendor/app.js", want: true},
+		{pattern: "assets/*.js", name: "assets/css/app.css", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.pattern+"_"+tt.name, func(t *testing.T) {
+			got, err := matchArchivePath(tt.pattern, tt.name)
+			assert.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+
+	_, err := matchArchivePath("[invalid", "file.txt")
+	assert.Error(t, err)
 }
 
 func TestUnzipFile(t *testing.T) {

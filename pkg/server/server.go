@@ -2,9 +2,11 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -15,15 +17,14 @@ import (
 	"text/template"
 	"time"
 
-	accesslog "github.com/codeskyblue/go-accesslog"
-	"github.com/codeskyblue/gohttpserver/pkg/config"
 	"github.com/go-yaml/yaml"
 	"github.com/goji/httpauth"
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
+	"gohttpserver/pkg/config"
 )
 
-const projectSite = "https://github.com/codeskyblue/gohttpserver"
+const projectSite = "https://github.com/weigod0122/gohttpserver"
 
 // BuildInfo describes the binary shown by --version and /-/sysinfo.
 type BuildInfo struct {
@@ -53,10 +54,79 @@ func (b BuildInfo) Message() string {
 	return buf.String()
 }
 
-type httpLogger struct{}
+type loggingResponseWriter struct {
+	http.ResponseWriter
+	status      int
+	wroteHeader bool
+}
 
-func (httpLogger) Log(record accesslog.LogRecord) {
-	log.Printf("%s - %s %d %s", record.Ip, record.Method, record.Status, record.Uri)
+func (w *loggingResponseWriter) WriteHeader(status int) {
+	if w.wroteHeader {
+		return
+	}
+	w.status = status
+	w.wroteHeader = true
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *loggingResponseWriter) Write(p []byte) (int, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(p)
+}
+
+func (w *loggingResponseWriter) ReadFrom(r io.Reader) (int64, error) {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if rf, ok := w.ResponseWriter.(io.ReaderFrom); ok {
+		return rf.ReadFrom(r)
+	}
+	return io.Copy(struct{ io.Writer }{w.ResponseWriter}, r)
+}
+
+func (w *loggingResponseWriter) Flush() {
+	if !w.wroteHeader {
+		w.WriteHeader(http.StatusOK)
+	}
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (w *loggingResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("response writer does not support hijacking")
+	}
+	return hijacker.Hijack()
+}
+
+func (w *loggingResponseWriter) Push(target string, opts *http.PushOptions) error {
+	pusher, ok := w.ResponseWriter.(http.Pusher)
+	if !ok {
+		return http.ErrNotSupported
+	}
+	return pusher.Push(target, opts)
+}
+
+func (w *loggingResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
+func loggingHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lw := &loggingResponseWriter{ResponseWriter: w, status: http.StatusOK}
+		defer func() {
+			clientIP := r.RemoteAddr
+			if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+				clientIP = host
+			}
+			log.Printf("%s - %s %d %s", clientIP, r.Method, lw.status, r.URL.RequestURI())
+		}()
+		next.ServeHTTP(lw, r)
+	})
 }
 
 // Run builds the handler stack and blocks while serving HTTP or HTTPS.
@@ -76,7 +146,6 @@ func Run(cfg config.Config, build BuildInfo) error {
 	staticServer.Prefix = cfg.Prefix
 	staticServer.Theme = cfg.Theme
 	staticServer.Title = cfg.Title
-	staticServer.GoogleTrackerID = cfg.GoogleTrackerID
 	staticServer.Upload = cfg.Upload
 	staticServer.Delete = cfg.Delete
 	staticServer.AuthType = cfg.Auth.Type
@@ -94,7 +163,7 @@ func Run(cfg config.Config, build BuildInfo) error {
 	}
 
 	var handler http.Handler = staticServer
-	handler = accesslog.NewLoggingHandler(handler, httpLogger{})
+	handler = loggingHandler(handler)
 
 	userpass := strings.SplitN(cfg.Auth.HTTP, ":", 2)
 	switch cfg.Auth.Type {

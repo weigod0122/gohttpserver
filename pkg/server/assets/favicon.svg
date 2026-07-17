@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GoHTTPServer folder">
+  <defs>
+    <linearGradient id="background" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#background)"/>
+  <path d="M13 23a5 5 0 0 1 5-5h11l5 6h12a5 5 0 0 1 5 5v3H13v-9Z" fill="#bfdbfe"/>
+  <path d="M13 30h38l-4 17a5 5 0 0 1-5 4H18a5 5 0 0 1-5-5V30Z" fill="#fff"/>
+  <path d="M23 40h18M32 35v10" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
+</svg>

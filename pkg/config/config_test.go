@@ -20,6 +20,16 @@ func TestNormalizePrefix(t *testing.T) {
 	}
 }
 
+func TestDefaultsDoNotUseExternalServices(t *testing.T) {
+	cfg := Default()
+	if cfg.Auth.OpenID != "" {
+		t.Fatalf("default OpenID provider must be empty, got %q", cfg.Auth.OpenID)
+	}
+	if cfg.PlistProxy != "" {
+		t.Fatalf("default plist proxy must be empty, got %q", cfg.PlistProxy)
+	}
+}
+
 func TestParseCLIOverridesYAML(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yml")
 	if err := os.WriteFile(path, []byte("port: 4000\ntheme: green\nupload: true\n"), 0o600); err != nil {

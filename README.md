@@ -1,5 +1,4 @@
 # gohttpserver
-[![Docker Automated build](https://img.shields.io/docker/automated/codeskyblue/gohttpserver)](https://hub.docker.com/repository/docker/codeskyblue/gohttpserver)
 
 - Goal: Make the best HTTP File Server.
 - Features: Human-friendly UI, file uploading support, direct QR-code generation for Apple & Android install package.
@@ -7,7 +6,7 @@
 - 目标: 做最好的HTTP文件服务器
 - 功能: 人性化的UI体验，文件的上传支持，安卓和苹果安装包的二维码直接生成。
 
-**Binaries** can be downloaded from [this repo releases](https://github.com/codeskyblue/gohttpserver/releases/)
+**Binaries** can be downloaded from [this repo's releases](https://github.com/weigod0122/gohttpserver/releases/).
 
 ## Requirements
 Go 1.16 or newer.
@@ -69,16 +68,10 @@ Go 1.16 or newer.
 
 ## Installation
 ```bash
-$ go install github.com/codeskyblue/gohttpserver/cmd/gohttpserver@latest
+$ go install github.com/weigod0122/gohttpserver/cmd/gohttpserver@latest
 ```
 
-Or download binaries from [github releases](https://github.com/codeskyblue/gohttpserver/releases)
-
-If you are using Mac, simply run command
-
-```bash
-$ brew install codeskyblue/tap/gohttpserver
-```
+Or download binaries from [GitHub releases](https://github.com/weigod0122/gohttpserver/releases).
 
 ## Usage
 Listen on port 8000 of all interfaces, and enable file uploading.
@@ -93,22 +86,23 @@ Use command `gohttpserver --help` to see more usage.
 share current directory
 
 ```bash
-$ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver codeskyblue/gohttpserver
+$ docker build -t gohttpserver:local -f docker/Dockerfile .
+$ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver gohttpserver:local
 ```
 
 Share current directory with http basic auth
 
 ```bash
 $ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver \
-  codeskyblue/gohttpserver \
+  gohttpserver:local \
   --auth-type http --auth-http username:password
 ```
 
-Share current directory with openid auth. (Works only in netease company.)
+Share current directory with a configured OpenID provider.
 
 ```bash
 $ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver \
-  codeskyblue/gohttpserver \
+  gohttpserver:local \
   --auth-type openid
 ```
 
@@ -116,7 +110,7 @@ To build image yourself, please change the PWD to the root of this repo.
 
 ```bash
 $ cd gohttpserver/
-$ docker build -t codeskyblue/gohttpserver -f docker/Dockerfile .
+$ docker build -t gohttpserver:local -f docker/Dockerfile .
 ```
 
 ## Authentication options
@@ -170,13 +164,13 @@ Add access rule by creating a `.ghs.yml` file under a sub-directory. An example:
 upload: false
 delete: false
 users:
-- email: "codeskyblue@codeskyblue.com"
+- email: "user@example.com"
   delete: true
   upload: true
   token: 4567gf8asydhf293r23r
 ```
 
-In this case, if openid auth is enabled and user "codeskyblue@codeskyblue.com" has logged in, he/she can delete/upload files under the directory where the `.ghs.yml` file exits.
+In this case, if OpenID auth is enabled and `user@example.com` has logged in, that user can delete/upload files under the directory containing the `.ghs.yml` file.
 
 `token` is used for upload. see [upload with curl](#upload-with-curl)
 
@@ -204,7 +198,7 @@ accessTables:
 ```
 
 ### ipa plist proxy
-This is used for server on which https is enabled. default use <https://plistproxy.herokuapp.com/plist>
+For HTTP-only deployments, configure a plist proxy that you operate yourself. HTTPS deployments do not need a proxy.
 
 ```bash
 $ gohttpserver --plistproxy=https://someproxyhost.com/
@@ -272,7 +266,7 @@ gohttpserver should started with `--xheaders` argument when behide nginx.
 
 Refs: <http://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size>
 
-gohttpserver also support `--prefix` flag which will help to when meet `/` is occupied by other service. relative issue <https://github.com/codeskyblue/gohttpserver/issues/105>
+gohttpserver also supports the `--prefix` flag for deployments where `/` is already occupied by another service.
 
 Usage example:
 
@@ -327,7 +321,6 @@ Themes are defined in [pkg/server/assets/themes](pkg/server/assets/themes). The 
 ## Reference Web sites
 
 * Core lib Vue <https://vuejs.org.cn/>
-* Icon from <http://www.easyicon.net/558394-file_explorer_icon.html>
 * Code Highlight <https://craig.is/making/rainbows>
 * Markdown Parser <https://github.com/showdownjs/showdown>
 * Markdown CSS <https://github.com/sindresorhus/github-markdown-css>
@@ -341,9 +334,6 @@ Themes are defined in [pkg/server/assets/themes](pkg/server/assets/themes). The 
 * [vfsgen](https://github.com/shurcooL/vfsgen) Not using now
 * [go-bindata-assetfs](https://github.com/elazarl/go-bindata-assetfs) Not using now
 * <http://www.gorillatoolkit.org/pkg/handlers>
-
-## History
-The old version is hosted at <https://github.com/codeskyblue/gohttp>
 
 ## LICENSE
 This project is licensed under [MIT](LICENSE).

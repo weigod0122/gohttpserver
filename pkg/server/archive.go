@@ -8,12 +8,12 @@ import (
 	"io/ioutil"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 
-	dkignore "github.com/codeskyblue/dockerignore"
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
@@ -106,14 +106,11 @@ func ExtractFromZip(zipFile, path string, w io.Writer) (err error) {
 	}
 	defer cf.Close()
 
-	rd := ioutil.NopCloser(bytes.NewBufferString(path))
-	patterns, err := dkignore.ReadIgnore(rd)
-	if err != nil {
-		return
-	}
-
 	for _, file := range cf.File {
-		matched, _ := dkignore.Matches(file.Name, patterns)
+		matched, matchErr := matchArchivePath(path, file.Name)
+		if matchErr != nil {
+			return matchErr
+		}
 		if !matched {
 			continue
 		}
@@ -130,6 +127,42 @@ func ExtractFromZip(zipFile, path string, w io.Writer) (err error) {
 		return
 	}
 	return fmt.Errorf("File %s not found", strconv.Quote(path))
+}
+
+// matchArchivePath matches slash-separated archive paths. A "**" segment
+// matches zero or more complete path segments; other segments use the
+// standard path.Match syntax.
+func matchArchivePath(pattern, name string) (bool, error) {
+	pattern = strings.TrimPrefix(filepath.ToSlash(pattern), "/")
+	name = strings.TrimPrefix(filepath.ToSlash(name), "/")
+	patternParts := strings.Split(pattern, "/")
+	nameParts := strings.Split(name, "/")
+
+	var match func(int, int) (bool, error)
+	match = func(patternIndex, nameIndex int) (bool, error) {
+		if patternIndex == len(patternParts) {
+			return nameIndex == len(nameParts), nil
+		}
+		if patternParts[patternIndex] == "**" {
+			for nextNameIndex := nameIndex; nextNameIndex <= len(nameParts); nextNameIndex++ {
+				matched, err := match(patternIndex+1, nextNameIndex)
+				if err != nil || matched {
+					return matched, err
+				}
+			}
+			return false, nil
+		}
+		if nameIndex == len(nameParts) {
+			return false, nil
+		}
+		matched, err := path.Match(patternParts[patternIndex], nameParts[nameIndex])
+		if err != nil || !matched {
+			return matched, err
+		}
+		return match(patternIndex+1, nameIndex+1)
+	}
+
+	return match(0, 0)
 }
 
 func unzipFile(filename, dest string) error {
