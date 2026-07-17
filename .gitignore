@@ -1,0 +1,11 @@
+.DS_Store
+.idea/
+
+/bin/
+/dist/
+/gohttpserver
+/GNUSparseFile.*
+/vendor/
+
+*.log
+*.out

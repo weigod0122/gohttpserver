@@ -7,7 +7,7 @@ triggers:
   - '**/*.tmpl.html'
   env:
     DEBUG: "1"
-  cmd: go build && ./gohttpserver --upload --root testdata
+  cmd: go build -o bin/gohttpserver ./cmd/gohttpserver && ./bin/gohttpserver --upload --root testdata
   shell: true
   delay: 100ms
   signal: KILL

@@ -10,7 +10,20 @@
 **Binaries** can be downloaded from [this repo releases](https://github.com/codeskyblue/gohttpserver/releases/)
 
 ## Requirements
-Tested with go-1.16
+Go 1.16 or newer.
+
+## Project structure
+
+```text
+├── cmd/gohttpserver/   # executable entry point and build metadata
+├── configs/            # example runtime configuration
+├── docker/             # container build and publish files
+├── pkg/
+│   ├── config/         # defaults, YAML loading, and CLI flags
+│   └── server/         # HTTP service, authentication, archives, IPA, and embedded UI
+├── scripts/            # build and helper scripts
+└── testdata/           # test fixtures and local demo content
+```
 
 ## Screenshots
 ![screen](testdata/filetypes/gohttpserver.gif)
@@ -56,7 +69,7 @@ Tested with go-1.16
 
 ## Installation
 ```bash
-$ go install github.com/codeskyblue/gohttpserver@latest
+$ go install github.com/codeskyblue/gohttpserver/cmd/gohttpserver@latest
 ```
 
 Or download binaries from [github releases](https://github.com/codeskyblue/gohttpserver/releases)
@@ -178,7 +191,7 @@ root -
        `-- hello.txt
 ```
 
-User can specify config file name with `--conf`, see [example config.yml](testdata/config.yml).
+User can specify config file name with `--conf`, see [example config.yml](configs/gohttpserver.yml).
 
 To specify which files is hidden and which file is visible, add the following lines to `.ghs.yml`
 
@@ -298,22 +311,17 @@ The search query follows common format rules just like Google. Keywords are sepe
 1. `hello -world` means must contains `hello` but not contains `world`
 
 ## Developer Guide
-Depdencies are managed by [govendor](https://github.com/kardianos/govendor)
+Dependencies are managed by Go modules. Static assets are embedded into the binary.
 
-1. Build develop version. **assets** directory must exists
+```sh
+$ make check
+$ make build
+$ ./bin/gohttpserver --conf configs/gohttpserver.yml
+```
 
-  ```sh
-  $ mkdir vendor
-  $ go build
-  $ ./gohttpserver
-  ```
-2. Build single binary release
+Run `make release` to build all release targets into `dist/`.
 
-  ```sh
-  $ go build
-  ```
-
-Theme are defined in [assets/themes](assets/themes) directory. Now only two themes are available, "black" and "green".
+Themes are defined in [pkg/server/assets/themes](pkg/server/assets/themes). The available themes are black, cyan, and green.
 
 
 ## Reference Web sites
