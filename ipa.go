@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"io/ioutil"
 	"net/url"
@@ -13,6 +14,30 @@ import (
 	goplist "github.com/fork2fix/go-plist"
 	//goplist "github.com/DHowett/go-plist"
 )
+
+const (
+	maxIPAPlistSize = 4 << 20
+	maxIPAIconSize  = 16 << 20
+)
+
+func readZipEntryAtMost(file *zip.File, limit uint64) ([]byte, error) {
+	if file.UncompressedSize64 > limit {
+		return nil, fmt.Errorf("zip entry %q exceeds %d bytes", file.Name, limit)
+	}
+	reader, err := file.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	data, err := ioutil.ReadAll(io.LimitReader(reader, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if uint64(len(data)) > limit {
+		return nil, fmt.Errorf("zip entry %q exceeds %d bytes", file.Name, limit)
+	}
+	return data, nil
+}
 
 func parseIpaIcon(path string) (data []byte, err error) {
 	iconPattern := regexp.MustCompile(`(?i)^Payload/[^/]*/icon\.png$`)
@@ -33,12 +58,7 @@ func parseIpaIcon(path string) (data []byte, err error) {
 		err = errors.New("icon.png file not found")
 		return
 	}
-	plreader, err := zfile.Open()
-	if err != nil {
-		return
-	}
-	defer plreader.Close()
-	return ioutil.ReadAll(plreader)
+	return readZipEntryAtMost(zfile, maxIPAIconSize)
 }
 
 func parseIPA(path string) (plinfo *plistBundle, err error) {
@@ -60,13 +80,7 @@ func parseIPA(path string) (plinfo *plistBundle, err error) {
 		err = errors.New("Info.plist file not found")
 		return
 	}
-	plreader, err := plfile.Open()
-	if err != nil {
-		return
-	}
-	defer plreader.Close()
-	buf := make([]byte, plfile.FileInfo().Size())
-	_, err = io.ReadFull(plreader, buf)
+	buf, err := readZipEntryAtMost(plfile, maxIPAPlistSize)
 	if err != nil {
 		return
 	}

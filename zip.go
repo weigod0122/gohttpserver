@@ -144,12 +144,6 @@ func unzipFile(filename, dest string) error {
 	}
 
 	for _, f := range zr.File {
-		rc, err := f.Open()
-		if err != nil {
-			return err
-		}
-		defer rc.Close()
-
 		// ignore .ghs.yml
 		filename := sanitizedName(f.Name)
 		if filepath.Base(filename) == ".ghs.yml" {
@@ -168,20 +162,37 @@ func unzipFile(filename, dest string) error {
 		}
 
 		if f.FileInfo().IsDir() {
-			os.MkdirAll(fpath, os.ModePerm)
+			if err := os.MkdirAll(fpath, os.ModePerm); err != nil {
+				return err
+			}
 			continue
 		}
 
-		os.MkdirAll(filepath.Dir(fpath), os.ModePerm)
-		outFile, err := os.OpenFile(fpath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode())
+		rc, err := f.Open()
 		if err != nil {
 			return err
 		}
-		_, err = io.Copy(outFile, rc)
-		outFile.Close()
 
-		if err != nil {
+		if err := os.MkdirAll(filepath.Dir(fpath), os.ModePerm); err != nil {
+			rc.Close()
 			return err
+		}
+		outFile, err := os.OpenFile(fpath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, f.Mode())
+		if err != nil {
+			rc.Close()
+			return err
+		}
+		_, copyErr := io.Copy(outFile, rc)
+		closeOutErr := outFile.Close()
+		closeReaderErr := rc.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		if closeOutErr != nil {
+			return closeOutErr
+		}
+		if closeReaderErr != nil {
+			return closeReaderErr
 		}
 	}
 	return nil

@@ -13,13 +13,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	slashpath "path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-
-	"regexp"
 
 	"github.com/go-yaml/yaml"
 	"github.com/gorilla/mux"
@@ -27,6 +27,12 @@ import (
 )
 
 const YAMLCONF = ".ghs.yml"
+
+const maxPlistResponseSize = 8 << 20
+const uploadMemoryLimit = 1 << 20
+const uploadStagingPrefix = ".gohttpserver-upload-"
+
+var plistHTTPClient = &http.Client{Timeout: 30 * time.Second}
 
 type ApkInfo struct {
 	PackageName  string `json:"packageName"`
@@ -38,13 +44,9 @@ type ApkInfo struct {
 }
 
 type IndexFileItem struct {
-	Path string
-	Info os.FileInfo
-}
-
-type Directory struct {
-	size  map[string]int64
-	mutex *sync.RWMutex
+	Path    string
+	Size    int64
+	ModTime int64
 }
 
 type HTTPStaticServer struct {
@@ -58,9 +60,11 @@ type HTTPStaticServer struct {
 	GoogleTrackerID string
 	AuthType        string
 
-	indexes []IndexFileItem
-	m       *mux.Router
-	bufPool sync.Pool // use sync.Pool caching buf to reduce gc ratio
+	indexMu  sync.RWMutex
+	indexes  []IndexFileItem
+	dirSizes map[string]int64
+	m        *mux.Router
+	bufPool  sync.Pool // use sync.Pool caching buf to reduce gc ratio
 }
 
 func NewHTTPStaticServer(root string) *HTTPStaticServer {
@@ -75,9 +79,10 @@ func NewHTTPStaticServer(root string) *HTTPStaticServer {
 	log.Printf("root path: %s\n", root)
 	m := mux.NewRouter()
 	s := &HTTPStaticServer{
-		Root:  root,
-		Theme: "black",
-		m:     m,
+		Root:     root,
+		Theme:    "black",
+		dirSizes: make(map[string]int64),
+		m:        m,
 		bufPool: sync.Pool{
 			New: func() interface{} { return make([]byte, 32*1024) },
 		},
@@ -189,6 +194,17 @@ func (s *HTTPStaticServer) hDelete(w http.ResponseWriter, req *http.Request) {
 
 func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Request) {
 	dirpath := s.getRealPath(req)
+	parseErr := req.ParseMultipartForm(uploadMemoryLimit)
+	defer func() {
+		if req.MultipartForm != nil {
+			req.MultipartForm.RemoveAll()
+		}
+	}()
+	if parseErr != nil && parseErr != http.ErrNotMultipart {
+		log.Println("Parse multipart form:", parseErr)
+		http.Error(w, parseErr.Error(), http.StatusBadRequest)
+		return
+	}
 
 	// check auth
 	auth := s.readAccessConf(dirpath)
@@ -198,6 +214,17 @@ func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Reque
 	}
 
 	file, header, err := req.FormFile("file")
+	missingFile := err == http.ErrMissingFile || err == http.ErrNotMultipart
+	defer func() {
+		if file != nil {
+			file.Close()
+		}
+	}()
+	if err != nil && !missingFile {
+		log.Println("Parse form file:", err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
 
 	if _, err := os.Stat(dirpath); os.IsNotExist(err) {
 		if err := os.MkdirAll(dirpath, os.ModePerm); err != nil {
@@ -207,7 +234,7 @@ func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Reque
 		}
 	}
 
-	if file == nil { // only mkdir
+	if missingFile || file == nil { // only mkdir
 		w.Header().Set("Content-Type", "application/json;charset=utf-8")
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success":     true,
@@ -215,16 +242,6 @@ func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Reque
 		})
 		return
 	}
-
-	if err != nil {
-		log.Println("Parse form file:", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	defer func() {
-		file.Close()
-		req.MultipartForm.RemoveAll() // Seen from go source code, req.MultipartForm not nil after call FormFile(..)
-	}()
 
 	filename := req.FormValue("filename")
 	if filename == "" {
@@ -237,32 +254,7 @@ func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Reque
 
 	dstPath := filepath.Join(dirpath, filename)
 
-	// Large file (>32MB) will store in tmp directory
-	// The quickest operation is call os.Move instead of os.Copy
-	// Note: it seems not working well, os.Rename might be failed
-
-	var copyErr error
-	// if osFile, ok := file.(*os.File); ok && fileExists(osFile.Name()) {
-	// 	tmpUploadPath := osFile.Name()
-	// 	osFile.Close() // Windows can not rename opened file
-	// 	log.Printf("Move %s -> %s", tmpUploadPath, dstPath)
-	// 	copyErr = os.Rename(tmpUploadPath, dstPath)
-	// } else {
-	dst, err := os.Create(dstPath)
-	if err != nil {
-		log.Println("Create file:", err)
-		http.Error(w, "File create "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// Note: very large size file might cause poor performance
-	// _, copyErr = io.Copy(dst, file)
-	buf := s.bufPool.Get().([]byte)
-	defer s.bufPool.Put(buf)
-	_, copyErr = io.CopyBuffer(dst, file, buf)
-	dst.Close()
-	// }
-	if copyErr != nil {
+	if err := s.replaceFileAtomically(dstPath, file); err != nil {
 		log.Println("Handle upload file:", err)
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -290,6 +282,44 @@ func (s *HTTPStaticServer) hUploadOrMkdir(w http.ResponseWriter, req *http.Reque
 	})
 }
 
+func (s *HTTPStaticServer) replaceFileAtomically(dstPath string, src io.Reader) (err error) {
+	dir := filepath.Dir(dstPath)
+	staging, err := os.CreateTemp(dir, uploadStagingPrefix+"*")
+	if err != nil {
+		return fmt.Errorf("create upload staging file: %w", err)
+	}
+	stagingPath := staging.Name()
+	committed := false
+	defer func() {
+		if !committed {
+			staging.Close()
+			os.Remove(stagingPath)
+		}
+	}()
+
+	mode := os.FileMode(0644)
+	if info, statErr := os.Stat(dstPath); statErr == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := staging.Chmod(mode); err != nil {
+		return fmt.Errorf("set upload staging permissions: %w", err)
+	}
+
+	buf := s.bufPool.Get().([]byte)
+	defer s.bufPool.Put(buf)
+	if _, err := io.CopyBuffer(staging, src, buf); err != nil {
+		return fmt.Errorf("write upload staging file: %w", err)
+	}
+	if err := staging.Close(); err != nil {
+		return fmt.Errorf("close upload staging file: %w", err)
+	}
+	if err := os.Rename(stagingPath, dstPath); err != nil {
+		return fmt.Errorf("commit uploaded file: %w", err)
+	}
+	committed = true
+	return nil
+}
+
 type FileJSONInfo struct {
 	Name    string      `json:"name"`
 	Type    string      `json:"type"`
@@ -310,6 +340,7 @@ func parseApkInfo(path string) (ai *ApkInfo) {
 	if err != nil {
 		return
 	}
+	defer apkf.Close()
 	ai = &ApkInfo{}
 	ai.MainActivity, _ = apkf.MainActivity()
 	ai.PackageName = apkf.PackageName()
@@ -440,26 +471,48 @@ func (s *HTTPStaticServer) genPlistLink(httpPlistLink string) (plistUrl string, 
 	if pp == "" {
 		pp = defaultPlistProxy
 	}
-	resp, err := http.Get(httpPlistLink)
+	resp, err := plistHTTPClient.Get(httpPlistLink)
 	if err != nil {
 		return
 	}
 	defer resp.Body.Close()
 
-	data, _ := ioutil.ReadAll(resp.Body)
-	retData, err := http.Post(pp, "text/xml", bytes.NewBuffer(data))
+	data, err := readAtMost(resp.Body, maxPlistResponseSize)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequest(http.MethodPost, pp, bytes.NewReader(data))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "text/xml")
+	retData, err := plistHTTPClient.Do(req)
 	if err != nil {
 		return
 	}
 	defer retData.Body.Close()
 
-	jsonData, _ := ioutil.ReadAll(retData.Body)
+	jsonData, err := readAtMost(retData.Body, maxPlistResponseSize)
+	if err != nil {
+		return "", err
+	}
 	var ret map[string]string
 	if err = json.Unmarshal(jsonData, &ret); err != nil {
 		return
 	}
 	plistUrl = pp + "/" + ret["key"]
 	return
+}
+
+func readAtMost(r io.Reader, limit int64) ([]byte, error) {
+	data, err := ioutil.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("response exceeds %d bytes", limit)
+	}
+	return data, nil
 }
 
 func (s *HTTPStaticServer) hFileOrDirectory(w http.ResponseWriter, r *http.Request) {
@@ -475,8 +528,9 @@ type HTTPFileInfo struct {
 }
 
 type AccessTable struct {
-	Regex string `yaml:"regex"`
-	Allow bool   `yaml:"allow"`
+	Regex   string `yaml:"regex"`
+	Allow   bool   `yaml:"allow"`
+	pattern *regexp.Regexp
 }
 
 type UserControl struct {
@@ -494,20 +548,19 @@ type AccessConf struct {
 	AccessTables []AccessTable `yaml:"accessTables"`
 }
 
-var reCache = make(map[string]*regexp.Regexp)
+func (c *AccessConf) compileAccessTables() {
+	for i := range c.AccessTables {
+		c.AccessTables[i].pattern, _ = regexp.Compile(c.AccessTables[i].Regex)
+	}
+}
 
 func (c *AccessConf) canAccess(fileName string) bool {
 	for _, table := range c.AccessTables {
-		pattern, ok := reCache[table.Regex]
-		if !ok {
-			pattern, _ = regexp.Compile(table.Regex)
-			reCache[table.Regex] = pattern
-		}
 		// skip wrong format regex
-		if pattern == nil {
+		if table.pattern == nil {
 			continue
 		}
-		if pattern.MatchString(fileName) {
+		if table.pattern.MatchString(fileName) {
 			return table.Allow
 		}
 	}
@@ -515,7 +568,7 @@ func (c *AccessConf) canAccess(fileName string) bool {
 }
 
 func (c *AccessConf) canDelete(r *http.Request) bool {
-	session, err := store.Get(r, defaultSessionName)
+	session, err := store.New(r, defaultSessionName)
 	if err != nil {
 		return c.Delete
 	}
@@ -546,7 +599,7 @@ func (c *AccessConf) canUpload(r *http.Request) bool {
 	if token != "" {
 		return c.canUploadByToken(token)
 	}
-	session, err := store.Get(r, defaultSessionName)
+	session, err := store.New(r, defaultSessionName)
 	if err != nil {
 		return c.Upload
 	}
@@ -569,21 +622,29 @@ func (s *HTTPStaticServer) hJSONList(w http.ResponseWriter, r *http.Request) {
 	realPath := s.getRealPath(r)
 	search := r.FormValue("search")
 	auth := s.readAccessConf(realPath)
+	auth.compileAccessTables()
 	auth.Upload = auth.canUpload(r)
 	auth.Delete = auth.canDelete(r)
 
-	// path string -> info os.FileInfo
-	fileInfoMap := make(map[string]os.FileInfo, 0)
-
+	lrs := make([]HTTPFileInfo, 0, 50)
 	if search != "" {
-		results := s.findIndex(search)
-		if len(results) > 50 { // max 50
-			results = results[:50]
-		}
+		results := s.findIndex(search, requestPath, 50)
 		for _, item := range results {
-			if filepath.HasPrefix(item.Path, requestPath) {
-				fileInfoMap[item.Path] = item.Info
+			if !auth.canAccess(slashpath.Base(item.Path)) {
+				continue
 			}
+			name, err := filepath.Rel(requestPath, item.Path)
+			if err != nil {
+				log.Println(requestPath, item.Path, err)
+				name = item.Path
+			}
+			lrs = append(lrs, HTTPFileInfo{
+				Name:    filepath.ToSlash(name),
+				Path:    item.Path,
+				Type:    "file",
+				Size:    item.Size,
+				ModTime: item.ModTime,
+			})
 		}
 	} else {
 		infos, err := ioutil.ReadDir(realPath)
@@ -592,39 +653,30 @@ func (s *HTTPStaticServer) hJSONList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, info := range infos {
-			fileInfoMap[filepath.Join(requestPath, info.Name())] = info
-		}
-	}
-
-	// turn file list -> json
-	lrs := make([]HTTPFileInfo, 0)
-	for path, info := range fileInfoMap {
-		if !auth.canAccess(info.Name()) {
-			continue
-		}
-		lr := HTTPFileInfo{
-			Name:    info.Name(),
-			Path:    path,
-			ModTime: info.ModTime().UnixNano() / 1e6,
-		}
-		if search != "" {
-			name, err := filepath.Rel(requestPath, path)
-			if err != nil {
-				log.Println(requestPath, path, err)
+			if isUploadStagingFile(info.Name()) {
+				continue
 			}
-			lr.Name = filepath.ToSlash(name) // fix for windows
+			if !auth.canAccess(info.Name()) {
+				continue
+			}
+			path := filepath.Join(requestPath, info.Name())
+			lr := HTTPFileInfo{
+				Name:    info.Name(),
+				Path:    path,
+				ModTime: info.ModTime().UnixNano() / 1e6,
+			}
+			if info.IsDir() {
+				name := deepPath(realPath, info.Name())
+				lr.Name = name
+				lr.Path = filepath.Join(filepath.Dir(path), name)
+				lr.Type = "dir"
+				lr.Size = s.historyDirSize(lr.Path)
+			} else {
+				lr.Type = "file"
+				lr.Size = info.Size()
+			}
+			lrs = append(lrs, lr)
 		}
-		if info.IsDir() {
-			name := deepPath(realPath, info.Name())
-			lr.Name = name
-			lr.Path = filepath.Join(filepath.Dir(path), name)
-			lr.Type = "dir"
-			lr.Size = s.historyDirSize(lr.Path)
-		} else {
-			lr.Type = "file"
-			lr.Size = info.Size() // formatSize(info)
-		}
-		lrs = append(lrs, lr)
 	}
 
 	data, _ := json.Marshal(map[string]interface{}{
@@ -635,10 +687,9 @@ func (s *HTTPStaticServer) hJSONList(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
-var dirInfoSize = Directory{size: make(map[string]int64), mutex: &sync.RWMutex{}}
-
 func (s *HTTPStaticServer) makeIndex() error {
-	var indexes = make([]IndexFileItem, 0)
+	indexes := make([]IndexFileItem, 0)
+	dirSizes := make(map[string]int64)
 	var err = filepath.Walk(s.Root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			log.Printf("WARN: Visit path: %s error: %v", strconv.Quote(path), err)
@@ -648,59 +699,85 @@ func (s *HTTPStaticServer) makeIndex() error {
 		if info.IsDir() {
 			return nil
 		}
+		if isUploadStagingFile(info.Name()) {
+			return nil
+		}
 
-		path, _ = filepath.Rel(s.Root, path)
-		path = filepath.ToSlash(path)
-		indexes = append(indexes, IndexFileItem{path, info})
+		relPath, relErr := filepath.Rel(s.Root, path)
+		if relErr != nil {
+			return relErr
+		}
+		relPath = filepath.ToSlash(relPath)
+		indexes = append(indexes, IndexFileItem{
+			Path:    relPath,
+			Size:    info.Size(),
+			ModTime: info.ModTime().UnixNano() / 1e6,
+		})
+		for dir := slashpath.Dir(relPath); dir != "." && dir != "/" && dir != ""; dir = slashpath.Dir(dir) {
+			dirSizes[dir] += info.Size()
+		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	s.indexMu.Lock()
 	s.indexes = indexes
-	return err
+	s.dirSizes = dirSizes
+	s.indexMu.Unlock()
+	return nil
 }
 
 func (s *HTTPStaticServer) historyDirSize(dir string) int64 {
-	dirInfoSize.mutex.RLock()
-	size, ok := dirInfoSize.size[dir]
-	dirInfoSize.mutex.RUnlock()
-
-	if ok {
-		return size
-	}
-
-	for _, fitem := range s.indexes {
-		if filepath.HasPrefix(fitem.Path, dir) {
-			size += fitem.Info.Size()
-		}
-	}
-
-	dirInfoSize.mutex.Lock()
-	dirInfoSize.size[dir] = size
-	dirInfoSize.mutex.Unlock()
-
+	dir = strings.Trim(filepath.ToSlash(dir), "/")
+	s.indexMu.RLock()
+	size := s.dirSizes[dir]
+	s.indexMu.RUnlock()
 	return size
 }
 
-func (s *HTTPStaticServer) findIndex(text string) []IndexFileItem {
-	ret := make([]IndexFileItem, 0)
+type searchTerm struct {
+	text     string
+	contains bool
+}
+
+func (s *HTTPStaticServer) findIndex(text, prefix string, limit int) []IndexFileItem {
+	if limit <= 0 {
+		return nil
+	}
+	keywords := strings.Fields(strings.ToLower(text))
+	terms := make([]searchTerm, 0, len(keywords))
+	for _, keyword := range keywords {
+		contains := true
+		if strings.HasPrefix(keyword, "-") {
+			contains = false
+			keyword = keyword[1:]
+		}
+		if keyword != "" {
+			terms = append(terms, searchTerm{text: keyword, contains: contains})
+		}
+	}
+	prefix = strings.Trim(filepath.ToSlash(prefix), "/")
+	ret := make([]IndexFileItem, 0, limit)
+	s.indexMu.RLock()
+	defer s.indexMu.RUnlock()
 	for _, item := range s.indexes {
+		if prefix != "" && item.Path != prefix && !strings.HasPrefix(item.Path, prefix+"/") {
+			continue
+		}
 		ok := true
-		// search algorithm, space for AND
-		for _, keyword := range strings.Fields(text) {
-			needContains := true
-			if strings.HasPrefix(keyword, "-") {
-				needContains = false
-				keyword = keyword[1:]
-			}
-			if keyword == "" {
-				continue
-			}
-			ok = (needContains == strings.Contains(strings.ToLower(item.Path), strings.ToLower(keyword)))
+		lowerPath := strings.ToLower(item.Path)
+		for _, term := range terms {
+			ok = term.contains == strings.Contains(lowerPath, term.text)
 			if !ok {
 				break
 			}
 		}
 		if ok {
 			ret = append(ret, item)
+			if len(ret) == limit {
+				break
+			}
 		}
 	}
 	return ret
@@ -744,8 +821,13 @@ func deepPath(basedir, name string) string {
 	// loop max 5, incase of for loop not finished
 	maxDepth := 5
 	for depth := 0; depth <= maxDepth; depth += 1 {
-		finfos, err := ioutil.ReadDir(filepath.Join(basedir, name))
-		if err != nil || len(finfos) != 1 {
+		dir, err := os.Open(filepath.Join(basedir, name))
+		if err != nil {
+			break
+		}
+		finfos, readErr := dir.Readdir(2)
+		dir.Close()
+		if readErr != nil && readErr != io.EOF || len(finfos) != 1 {
 			break
 		}
 		if finfos[0].IsDir() {
@@ -762,6 +844,7 @@ func assetsContent(name string) string {
 	if err != nil {
 		panic(err)
 	}
+	defer fd.Close()
 	data, err := ioutil.ReadAll(fd)
 	if err != nil {
 		panic(err)
@@ -782,6 +865,7 @@ func init() {
 			if err != nil {
 				return path + "#no-such-file"
 			}
+			defer httpFile.Close()
 			info, err := httpFile.Stat()
 			if err != nil {
 				return path + "#stat-error"
@@ -792,10 +876,21 @@ func init() {
 }
 
 var (
-	_tmpls = make(map[string]*template.Template)
+	_tmpls  = make(map[string]*template.Template)
+	tmplsMu sync.RWMutex
 )
 
 func renderHTML(w http.ResponseWriter, name string, v interface{}) {
+	tmplsMu.RLock()
+	if t, ok := _tmpls[name]; ok {
+		tmplsMu.RUnlock()
+		t.Execute(w, v)
+		return
+	}
+	tmplsMu.RUnlock()
+
+	tmplsMu.Lock()
+	defer tmplsMu.Unlock()
 	if t, ok := _tmpls[name]; ok {
 		t.Execute(w, v)
 		return
@@ -809,5 +904,12 @@ func checkFilename(name string) error {
 	if strings.ContainsAny(name, "\\/:*<>|") {
 		return errors.New("Name should not contains \\/:*<>|")
 	}
+	if isUploadStagingFile(name) {
+		return errors.New("Name uses a reserved upload prefix")
+	}
 	return nil
+}
+
+func isUploadStagingFile(name string) bool {
+	return strings.HasPrefix(filepath.Base(name), uploadStagingPrefix)
 }
