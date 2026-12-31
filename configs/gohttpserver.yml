@@ -1,7 +1,19 @@
----
-addr: ":4000"
-title: "hello world"
+# Local example. Keep this file outside the directory being served.
+addr: "127.0.0.1:4000"
+root: "./public"
+title: "GoHTTPServer"
 theme: green
-debug: true
-xheaders: true
-cors: true
+upload: false
+delete: false
+debug: false
+xheaders: false
+cors: false
+
+# Optional per-process transfer limits
+max_upload_bytes: 8589934592
+max_archive_bytes: 34359738368
+max_extract_bytes: 17179869184
+max_archive_files: 100000
+max_uploads: 8
+max_archives: 4
+max_extracts: 2

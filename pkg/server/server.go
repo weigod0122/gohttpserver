@@ -4,24 +4,29 @@ package server
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"os/signal"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"text/template"
 	"time"
 
-	"github.com/go-yaml/yaml"
-	"github.com/goji/httpauth"
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
-	"gohttpserver/pkg/config"
+	"github.com/weigod0122/gohttpserver/pkg/config"
 )
 
 const projectSite = "https://github.com/weigod0122/gohttpserver"
@@ -57,6 +62,7 @@ func (b BuildInfo) Message() string {
 type loggingResponseWriter struct {
 	http.ResponseWriter
 	status      int
+	written     int64
 	wroteHeader bool
 }
 
@@ -73,10 +79,13 @@ func (w *loggingResponseWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
-	return w.ResponseWriter.Write(p)
+	n, err := w.ResponseWriter.Write(p)
+	w.written += int64(n)
+	return n, err
 }
 
-func (w *loggingResponseWriter) ReadFrom(r io.Reader) (int64, error) {
+func (w *loggingResponseWriter) ReadFrom(r io.Reader) (n int64, err error) {
+	defer func() { w.written += n }()
 	if !w.wroteHeader {
 		w.WriteHeader(http.StatusOK)
 	}
@@ -117,111 +126,196 @@ func (w *loggingResponseWriter) Unwrap() http.ResponseWriter {
 
 func loggingHandler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
 		lw := &loggingResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		defer func() {
 			clientIP := r.RemoteAddr
 			if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 				clientIP = host
 			}
-			log.Printf("%s - %s %d %s", clientIP, r.Method, lw.status, r.URL.RequestURI())
+			// Queries may carry identity assertions, tokens or search terms.
+			log.Printf("%s - %s %d %s bytes=%d elapsed=%s", clientIP, r.Method, lw.status, r.URL.EscapedPath(), lw.written, time.Since(start))
 		}()
 		next.ServeHTTP(lw, r)
 	})
 }
 
-// Run builds the handler stack and blocks while serving HTTP or HTTPS.
-func Run(cfg config.Config, build BuildInfo) error {
-	if cfg.Debug {
-		data, _ := yaml.Marshal(cfg)
-		fmt.Printf("--- config ---\n%s\n", string(data))
+// NewHandler builds an independent HTTP handler with an initial search index.
+// It does not register global routes, start a listener or own background work.
+func NewHandler(cfg config.Config, build BuildInfo) (http.Handler, error) {
+	h, s, err := buildHandler(cfg, build)
+	if err != nil {
+		return nil, err
 	}
-	log.SetFlags(log.Lshortfile | log.LstdFlags)
+	if err := s.makeIndex(); err != nil {
+		return nil, fmt.Errorf("build initial index: %w", err)
+	}
+	return h, nil
+}
+
+func buildHandler(cfg config.Config, build BuildInfo) (http.Handler, *HTTPStaticServer, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, nil, err
+	}
+	root, err := os.Stat(cfg.Root)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open root directory: %w", err)
+	}
+	if !root.IsDir() {
+		return nil, nil, errors.New("root must be a directory")
+	}
 
 	cfg.Prefix = config.NormalizePrefix(cfg.Prefix)
-	if cfg.Prefix != "" {
-		log.Printf("url prefix: %s", cfg.Prefix)
+	if cfg.Debug {
+		log.Printf("config prefix=%q auth=%q theme=%q upload=%t delete=%t cors=%t xheaders=%t tls=%t",
+			cfg.Prefix, cfg.Auth.Type, cfg.Theme, cfg.Upload, cfg.Delete, cfg.CORS, cfg.XHeaders, cfg.Cert != "")
 	}
+	s := NewHTTPStaticServer(cfg.Root)
+	s.Prefix, s.Theme, s.Title = cfg.Prefix, cfg.Theme, cfg.Title
+	s.Upload, s.Delete, s.AuthType = cfg.Upload, cfg.Delete, cfg.Auth.Type
+	s.PlistProxy = cfg.PlistProxy
+	s.transfers = newTransferLimits(cfg)
 
-	staticServer := NewHTTPStaticServer(cfg.Root)
-	staticServer.Prefix = cfg.Prefix
-	staticServer.Theme = cfg.Theme
-	staticServer.Title = cfg.Title
-	staticServer.Upload = cfg.Upload
-	staticServer.Delete = cfg.Delete
-	staticServer.AuthType = cfg.Auth.Type
+	router := mux.NewRouter()
+	router.PathPrefix("/-/assets/").HandlerFunc(serveAsset).Methods("GET", "HEAD")
+	router.HandleFunc("/-/sysinfo", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"version": build.Version})
+	}).Methods("GET", "HEAD")
 
-	if cfg.PlistProxy != "" {
-		u, err := url.Parse(cfg.PlistProxy)
-		if err != nil {
-			return err
-		}
-		u.Scheme = "https"
-		staticServer.PlistProxy = u.String()
-	}
-	if staticServer.PlistProxy != "" {
-		log.Printf("plistproxy: %s", strconv.Quote(staticServer.PlistProxy))
-	}
-
-	var handler http.Handler = staticServer
-	handler = loggingHandler(handler)
-
-	userpass := strings.SplitN(cfg.Auth.HTTP, ":", 2)
+	var h http.Handler = router
 	switch cfg.Auth.Type {
 	case "http":
-		if len(userpass) == 2 {
-			handler = httpauth.SimpleBasicAuth(userpass[0], userpass[1])(handler)
-		}
+		h = basicAuth(h, cfg.Auth.HTTP)
 	case "openid":
-		handleOpenID(cfg.Auth.OpenID, false)
+		h = openIDHandler(router, cfg.Auth, cfg.Prefix)
 	case "oauth2-proxy":
-		handleOauth2()
+		h = withUser(router, proxyUser)
 	}
-
-	if cfg.CORS {
-		handler = handlers.CORS()(handler)
-	}
-	if cfg.XHeaders {
-		handler = handlers.ProxyHeaders(handler)
-	}
-
-	mainRouter := mux.NewRouter()
-	router := mainRouter
+	router.PathPrefix("/").Handler(s)
 	if cfg.Prefix != "" {
-		router = mainRouter.PathPrefix(cfg.Prefix).Subrouter()
-		mainRouter.Handle(cfg.Prefix, handler)
-		mainRouter.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, cfg.Prefix, http.StatusTemporaryRedirect)
-		})
+		h = mountPrefix(cfg.Prefix, h)
 	}
+	if cfg.CORS {
+		h = handlers.CORS()(h)
+	}
+	h = loggingHandler(h)
+	if cfg.XHeaders {
+		h = handlers.ProxyHeaders(h)
+	}
+	return h, s, nil
+}
 
-	router.PathPrefix("/-/assets/").Handler(http.StripPrefix(cfg.Prefix+"/-/", http.FileServer(Assets)))
-	router.HandleFunc("/-/sysinfo", func(w http.ResponseWriter, _ *http.Request) {
-		data, _ := json.Marshal(map[string]interface{}{"version": build.Version})
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-		_, _ = w.Write(data)
+func basicAuth(next http.Handler, credentials string) http.Handler {
+	expected := sha256.Sum256([]byte(credentials))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name, pass, ok := r.BasicAuth()
+		supplied := sha256.Sum256([]byte(name + ":" + pass))
+		if !ok || subtle.ConstantTimeCompare(supplied[:], expected[:]) != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="GoHTTPServer"`)
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
-	router.PathPrefix("/").Handler(handler)
+}
 
+// Only this boundary removes the public prefix. All other routers, filesystem
+// operations and search indexes receive the same application-relative paths.
+func mountPrefix(prefix string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "/" {
+			dest := &url.URL{Path: prefix + "/", RawQuery: r.URL.RawQuery}
+			http.Redirect(w, r, dest.String(), http.StatusTemporaryRedirect)
+			return
+		}
+		if p != prefix && !strings.HasPrefix(p, prefix+"/") {
+			http.NotFound(w, r)
+			return
+		}
+		req := r.Clone(r.Context())
+		req.URL.Path = strings.TrimPrefix(p, prefix)
+		req.URL.RawPath = ""
+		if req.URL.Path == "" {
+			req.URL.Path = "/"
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+// externalURL is also used by OpenID return URLs and device manifests.
+// Only the explicitly enabled proxy middleware consumes forwarded headers.
+func externalURL(r *http.Request, path string) *url.URL {
+	scheme := "http"
+	if r.TLS != nil || r.URL.Scheme == "https" {
+		scheme = "https"
+	}
+	return &url.URL{Scheme: scheme, Host: r.Host, Path: path}
+}
+
+// Run owns the listener and the background indexer for the lifetime of the service.
+func Run(cfg config.Config, build BuildInfo) error {
+	log.SetFlags(log.Lshortfile | log.LstdFlags)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return run(ctx, cfg, build)
+}
+
+func run(ctx context.Context, cfg config.Config, build BuildInfo) error {
+	h, s, err := buildHandler(cfg, build)
+	if err != nil {
+		return err
+	}
 	addr := cfg.Addr
 	if addr == "" {
-		addr = fmt.Sprintf(":%d", cfg.Port)
-	}
-	if !strings.Contains(addr, ":") {
+		addr = ":" + strconv.Itoa(cfg.Port)
+	} else if !strings.Contains(addr, ":") {
 		addr = ":" + addr
 	}
-	_, port, _ := net.SplitHostPort(addr)
-	log.Printf("listening on %s, local address http://%s:%s", strconv.Quote(addr), getLocalIP(), port)
-
-	httpServer := &http.Server{
-		Handler:           mainRouter,
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{
+		Handler:           h,
 		Addr:              addr,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    1 << 20,
 	}
-	if cfg.Key != "" && cfg.Cert != "" {
-		return httpServer.ListenAndServeTLS(cfg.Cert, cfg.Key)
+	indexCtx, cancelIndex := context.WithCancel(ctx)
+	indexed := make(chan struct{})
+	go func() {
+		defer close(indexed)
+		s.RunIndexer(indexCtx)
+	}()
+	defer func() {
+		cancelIndex()
+		<-indexed
+	}()
+	served := make(chan error, 1)
+	go func() {
+		if cfg.Cert != "" {
+			served <- srv.ServeTLS(listener, cfg.Cert, cfg.Key)
+		} else {
+			served <- srv.Serve(listener)
+		}
+	}()
+	log.Printf("listening on %s prefix=%q tls=%t", listener.Addr(), s.Prefix, cfg.Cert != "")
+	select {
+	case err = <-served:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			srv.Close()
+			return err
+		}
+		if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
 	}
-	return httpServer.ListenAndServe()
 }

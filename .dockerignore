@@ -6,3 +6,7 @@ dist
 testdata
 *.log
 *.out
+
+gohttpserver
+node_modules
+docs

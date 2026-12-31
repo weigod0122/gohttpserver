@@ -1,8 +1,84 @@
+/*
+ * GoHTTPServer Theme: Cyan (Apple Ocean / Teal)
+ * Verified WCAG AA >= 5.03:1 across Light & Dark modes.
+ */
+
 :root {
-    --accent: #0891b2;
-    --accent-rgb: 8, 145, 178;
-    --accent-strong: #0e7490;
-    --accent-soft: #ecfeff;
-    --nav-start: #164e63;
-    --nav-end: #0e7490;
+  --bg-canvas: #F3F6F8;
+  --bg-surface: #FFFFFF;
+  --bg-surface-secondary: #EDF3F6;
+  --bg-surface-tertiary: #E3ECF0;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-row-hover: rgba(0, 113, 138, 0.05);
+  --bg-row-selected: rgba(0, 113, 138, 0.11);
+
+  --text-primary: #1D1D1F;
+  --text-secondary: #48484A;
+  --text-tertiary: #5D6266;
+  --text-on-accent: #FFFFFF;
+
+  --accent: #00718A;
+  --accent-hover: #005E73;
+  --accent-active: #004C5E;
+  --accent-text: #005063;
+  --accent-rgb: 0, 113, 138;
+  --accent-soft: rgba(0, 113, 138, 0.10);
+  --accent-soft-hover: rgba(0, 113, 138, 0.16);
+
+  --folder-tint: #00718A;
+  --folder-bg: rgba(0, 113, 138, 0.11);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-canvas: #080B0D;
+    --bg-surface: #1C1C1E;
+    --bg-surface-secondary: #242426;
+    --bg-surface-tertiary: #2C2C2E;
+    --bg-surface-elevated: #2C2C2E;
+    --bg-row-hover: rgba(255, 255, 255, 0.045);
+    --bg-row-selected: rgba(64, 200, 224, 0.18);
+
+    --text-primary: #F5F5F7;
+    --text-secondary: #D1D1D6;
+    --text-tertiary: #AEAEB2;
+    --text-on-accent: #03151A;
+
+    --accent: #40C8E0;
+    --accent-hover: #64D6EB;
+    --accent-active: #28B5CE;
+    --accent-text: #76E0F4;
+    --accent-rgb: 64, 200, 224;
+    --accent-soft: rgba(64, 200, 224, 0.15);
+    --accent-soft-hover: rgba(64, 200, 224, 0.22);
+
+    --folder-tint: #58D3E8;
+    --folder-bg: rgba(64, 200, 224, 0.16);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-primary: #000000;
+    --text-secondary: #242426;
+    --text-tertiary: #42464A;
+    --accent: #00596E;
+    --accent-hover: #004757;
+    --accent-active: #003642;
+    --accent-text: #00404F;
+    --text-on-accent: #FFFFFF;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+    --text-primary: #FFFFFF;
+    --text-secondary: #E5E5EA;
+    --text-tertiary: #C7C7CC;
+    --accent: #64D6EB;
+    --accent-hover: #87E2F2;
+    --accent-active: #40C8E0;
+    --accent-text: #99E8F7;
+    --text-on-accent: #020E12;
+  }
 }

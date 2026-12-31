@@ -6,13 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/url"
+	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	goplist "github.com/fork2fix/go-plist"
-	//goplist "github.com/DHowett/go-plist"
 )
 
 const (
@@ -29,7 +30,7 @@ func readZipEntryAtMost(file *zip.File, limit uint64) ([]byte, error) {
 		return nil, err
 	}
 	defer reader.Close()
-	data, err := ioutil.ReadAll(io.LimitReader(reader, int64(limit)+1))
+	data, err := io.ReadAll(io.LimitReader(reader, int64(limit)+1))
 	if err != nil {
 		return nil, err
 	}
@@ -39,55 +40,66 @@ func readZipEntryAtMost(file *zip.File, limit uint64) ([]byte, error) {
 	return data, nil
 }
 
-func parseIpaIcon(path string) (data []byte, err error) {
-	iconPattern := regexp.MustCompile(`(?i)^Payload/[^/]*/icon\.png$`)
-	r, err := zip.OpenReader(path)
-	if err != nil {
-		return
-	}
-	defer r.Close()
+var ipaPlistEntry = regexp.MustCompile(`^Payload/[^/]+/Info\.plist$`)
 
-	var zfile *zip.File
-	for _, file := range r.File {
-		if iconPattern.MatchString(file.Name) {
-			zfile = file
-			break
-		}
+func parseIPA(name string) (*plistBundle, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
 	}
-	if zfile == nil {
-		err = errors.New("icon.png file not found")
-		return
-	}
-	return readZipEntryAtMost(zfile, maxIPAIconSize)
+	defer f.Close()
+	bundle, _, err := readIPA(f)
+	return bundle, err
 }
 
-func parseIPA(path string) (plinfo *plistBundle, err error) {
-	plistre := regexp.MustCompile(`^Payload/[^/]*/Info\.plist$`)
-	r, err := zip.OpenReader(path)
+func readIPA(f *os.File) (*plistBundle, []byte, error) {
+	info, err := f.Stat()
 	if err != nil {
-		return
+		return nil, nil, err
 	}
-	defer r.Close()
+	r, err := zip.NewReader(f, info.Size())
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, entry := range r.File {
+		if !ipaPlistEntry.MatchString(entry.Name) {
+			continue
+		}
+		buf, err := readZipEntryAtMost(entry, maxIPAPlistSize)
+		if err != nil {
+			return nil, nil, err
+		}
+		bundle := new(plistBundle)
+		if err := goplist.NewDecoder(bytes.NewReader(buf)).Decode(bundle); err != nil {
+			return nil, nil, err
+		}
+		return bundle, readIPAIcon(r, path.Dir(entry.Name), bundle), nil
+	}
+	return nil, nil, errors.New("Info.plist file not found")
+}
 
-	var plfile *zip.File
-	for _, file := range r.File {
-		if plistre.MatchString(file.Name) {
-			plfile = file
-			break
+// Offer an icon only if it is a readable image from the app's own bundle.
+// Device-specific variants may add a scale or platform suffix to the name.
+func readIPAIcon(r *zip.Reader, folder string, b *plistBundle) []byte {
+	names := append([]string{b.CFBundleIconFile, "icon"}, b.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles...)
+	for _, entry := range r.File {
+		base := path.Base(entry.Name)
+		if path.Dir(entry.Name) != folder || !strings.EqualFold(path.Ext(base), ".png") {
+			continue
+		}
+		base, _, _ = strings.Cut(base[:len(base)-4], "@")
+		base, _, _ = strings.Cut(base, "~")
+		for _, name := range names {
+			if name != "" && strings.EqualFold(strings.TrimSuffix(name, ".png"), base) {
+				image, err := readZipEntryAtMost(entry, maxIPAIconSize)
+				if err == nil && bytes.HasPrefix(image, []byte("\x89PNG\r\n\x1a\n")) {
+					return image
+				}
+				return nil
+			}
 		}
 	}
-	if plfile == nil {
-		err = errors.New("Info.plist file not found")
-		return
-	}
-	buf, err := readZipEntryAtMost(plfile, maxIPAPlistSize)
-	if err != nil {
-		return
-	}
-	dec := goplist.NewDecoder(bytes.NewReader(buf))
-	plinfo = new(plistBundle)
-	err = dec.Decode(plinfo)
-	return
+	return nil
 }
 
 type plistBundle struct {
@@ -123,24 +135,15 @@ type downloadPlist struct {
 	Items []*plItem `plist:"items"`
 }
 
-func generateDownloadPlist(baseURL *url.URL, ipaPath string, plinfo *plistBundle) ([]byte, error) {
+func generateDownloadPlist(baseURL *url.URL, ipaPath string, plinfo *plistBundle, hasIcon bool) ([]byte, error) {
 	dp := new(downloadPlist)
 	item := new(plItem)
-	baseURL.Path = ipaPath
-	ipaUrl := baseURL.String()
-	item.Assets = append(item.Assets, &plAsset{
-		Kind: "software-package",
-		URL:  ipaUrl,
-	})
-
-	iconFiles := plinfo.CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconFiles
-	if iconFiles != nil && len(iconFiles) > 0 {
-		baseURL.Path = "/-/unzip/" + ipaPath + "/-/**/" + iconFiles[0] + ".png"
-		imgUrl := baseURL.String()
-		item.Assets = append(item.Assets, &plAsset{
-			Kind: "display-image",
-			URL:  imgUrl,
-		})
+	target := *baseURL
+	target.Path = baseURL.Path + "/" + ipaPath
+	item.Assets = append(item.Assets, &plAsset{Kind: "software-package", URL: target.String()})
+	if hasIcon {
+		target.Path = baseURL.Path + "/-/ipa/icon/" + ipaPath
+		item.Assets = append(item.Assets, &plAsset{Kind: "display-image", URL: target.String()})
 	}
 
 	item.Metadata.Kind = "software"
@@ -149,7 +152,7 @@ func generateDownloadPlist(baseURL *url.URL, ipaPath string, plinfo *plistBundle
 	item.Metadata.BundleVersion = plinfo.CFBundleVersion
 	item.Metadata.Title = plinfo.CFBundleName
 	if item.Metadata.Title == "" {
-		item.Metadata.Title = filepath.Base(ipaUrl)
+		item.Metadata.Title = filepath.Base(ipaPath)
 	}
 
 	dp.Items = append(dp.Items, item)

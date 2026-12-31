@@ -1,2 +1,2 @@
-upload: true
-delete: false
+# Use CLI or server configuration defaults unless overridden per directory.
+{}

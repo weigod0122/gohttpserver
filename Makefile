@@ -1,19 +1,23 @@
 BINARY := bin/gohttpserver
-PACKAGE := ./cmd/gohttpserver
 
-.PHONY: build test vet check clean release
+.PHONY: build test race vet check test-ui clean release
 
 build:
-	mkdir -p $(dir $(BINARY))
-	go build -o $(BINARY) $(PACKAGE)
+	./scripts/build.sh --local $(BINARY)
 
 test:
-	go test ./...
+	go test -mod=readonly ./...
+
+race:
+	go test -mod=readonly -race -count=1 ./...
 
 vet:
-	go vet ./...
+	go vet -mod=readonly ./...
 
 check: test vet
+
+test-ui: build
+	GHS_BIN=$(abspath $(BINARY)) node scripts/ui-regression.cjs
 
 release:
 	./scripts/build.sh

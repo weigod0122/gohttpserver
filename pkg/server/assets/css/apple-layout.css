@@ -1,0 +1,1801 @@
+/*
+ * GoHTTPServer — Apple HIG Layout, Toolbar (Liquid Glass), Finder Table,
+ * iOS Files Compact Rows, States, Standalone Preview & Apple DocC Markdown
+ *
+ * Layer Discipline (liquid-glass.md):
+ *   - Liquid Glass (backdrop-filter) is applied ONLY to .ghs-toolbar in this file.
+ *   - Content containers (.ghs-browser-card, .ghs-table, .ghs-row, .ghs-pathbar,
+ *     .ghs-readme-card, .ghs-standalone-preview) use strictly opaque surfaces.
+ */
+
+/* ==========================================================================
+   1. Application Shell & Accessibility Skip Link
+   ========================================================================== */
+
+.ghs-app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.ghs-skip-link {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 2000;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--accent);
+  color: var(--text-on-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transform: translateY(-160%);
+  transition: transform var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-skip-link:focus,
+.ghs-skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   2. Functional Layer: Sticky Liquid Glass Navigation Toolbar (.ghs-toolbar)
+   ========================================================================== */
+
+.ghs-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  transition: box-shadow var(--duration-fast) var(--ease-apple),
+              border-bottom-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-toolbar.is-scrolled {
+  border-bottom-color: var(--separator-opaque);
+  box-shadow: var(--glass-shadow-scrolled);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ghs-toolbar {
+    background-color: var(--bg-surface-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: var(--separator-opaque);
+  }
+}
+
+.ghs-toolbar-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ghs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: opacity var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-brand:hover {
+  opacity: 0.86;
+}
+
+.ghs-brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  overflow: hidden;
+}
+
+.ghs-brand-icon > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.ghs-brand-icon > svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.ghs-brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.22;
+}
+
+.ghs-brand-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+.ghs-brand-subtitle {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+/* Search Bar (search-fields.md) */
+.ghs-search-wrap {
+  flex: 1 1 240px;
+  max-width: 420px;
+  min-width: 180px;
+}
+
+.ghs-search-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+}
+
+.ghs-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  pointer-events: none;
+}
+
+.ghs-search-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ghs-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 64px 0 34px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator-opaque);
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.2;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background-color var(--duration-fast) var(--ease-apple),
+              border-color var(--duration-fast) var(--ease-apple),
+              box-shadow var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-search-input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+
+.ghs-search-input::-webkit-search-decoration,
+.ghs-search-input::-webkit-search-cancel-button,
+.ghs-search-input::-webkit-search-results-button,
+.ghs-search-input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.ghs-search-input:focus {
+  background-color: var(--bg-surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+@media (prefers-contrast: more) {
+  .ghs-search-input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+.ghs-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-apple),
+              background-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-search-clear:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-row-hover);
+}
+
+.ghs-search-clear svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ghs-search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--separator-opaque);
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.ghs-search-input:focus ~ .ghs-search-kbd {
+  opacity: 0;
+}
+
+/* Toolbar Actions & User Pill */
+.ghs-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+#ghs-auth-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ghs-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  max-width: 210px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ghs-user-pill svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+/* ==========================================================================
+   3. Apple HIG Buttons (buttons.md)
+   ========================================================================== */
+
+.ghs-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator-opaque);
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-apple),
+              border-color var(--duration-fast) var(--ease-apple),
+              color var(--duration-fast) var(--ease-apple),
+              transform 100ms var(--ease-apple),
+              opacity var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--bg-surface-tertiary);
+}
+
+.ghs-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghs-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: none;
+  }
+}
+
+.ghs-btn:disabled,
+.ghs-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.ghs-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Prominent Primary Role (at most one in toolbar per liquid-glass.md) */
+.ghs-btn-primary {
+  background-color: var(--accent);
+  color: var(--text-on-accent);
+  border-color: transparent;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10);
+}
+
+.ghs-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--accent-hover);
+  color: var(--text-on-accent);
+}
+
+.ghs-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--accent-active);
+  color: var(--text-on-accent);
+}
+
+/* Monochrome Secondary Control */
+.ghs-btn-secondary {
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-primary);
+  border-color: var(--separator-opaque);
+}
+
+.ghs-btn-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--bg-surface-tertiary);
+}
+
+/* Borderless / Ghost Control */
+.ghs-btn-ghost {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border-color: transparent;
+}
+
+.ghs-btn-ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--bg-row-hover);
+  color: var(--text-primary);
+}
+
+/* Destructive Role */
+.ghs-btn-danger {
+  background-color: var(--danger);
+  color: var(--text-on-danger);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.ghs-btn-danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--danger-hover);
+  color: var(--text-on-danger);
+}
+
+/* Subtle Destructive Icon Variant when paired with .ghs-btn-ghost */
+.ghs-btn-ghost.ghs-btn-danger {
+  background-color: transparent;
+  color: var(--danger);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.ghs-btn-ghost.ghs-btn-danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* Compact & Icon-Only Modifiers (Desktop >= 30x30px >= 28px HIG floor) */
+.ghs-btn-sm {
+  min-height: 30px;
+  min-width: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+}
+
+.ghs-btn-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+
+.ghs-btn-icon.ghs-btn-sm,
+.ghs-row-actions .ghs-btn-icon {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+}
+
+/* Active / Toggled State (>= 5.10:1 alpha-composited contrast across Light & Dark) */
+.ghs-btn.is-active,
+.ghs-btn[aria-pressed="true"] {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+  border-color: rgba(var(--accent-rgb), 0.34);
+  font-weight: 600;
+}
+
+.ghs-btn.is-active:hover:not(:disabled):not([aria-disabled="true"]),
+.ghs-btn[aria-pressed="true"]:hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--accent-soft-hover);
+  color: var(--accent-text);
+}
+
+/* ==========================================================================
+   4. Content Layer: Main Container & Finder Path Control (path-controls.md)
+   ========================================================================== */
+
+.ghs-main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 18px 20px 36px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ghs-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 34px;
+}
+
+/* Opaque Content-Layer Path Bar — NO Liquid Glass here */
+.ghs-pathbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ghs-pathbar::-webkit-scrollbar {
+  display: none;
+}
+
+.ghs-path-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  min-width: 0;
+}
+
+.ghs-path-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.ghs-path-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-apple),
+              color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-path-link:hover {
+  background-color: var(--bg-surface-tertiary);
+  color: var(--text-primary);
+}
+
+.ghs-path-link svg,
+.ghs-path-current svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ghs-path-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.ghs-path-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 0.75rem;
+  user-select: none;
+}
+
+.ghs-path-sep svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ghs-summary-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ghs-summary-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ghs-view-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==========================================================================
+   5. Content Layer: File Browser Card & Finder Table (lists-and-tables.md)
+   ========================================================================== */
+
+.ghs-browser-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--separator-opaque);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.ghs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ghs-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  text-align: left;
+  background-color: var(--bg-surface);
+}
+
+.ghs-table thead th {
+  background-color: var(--bg-surface-secondary);
+  border-bottom: 1px solid var(--separator-opaque);
+  padding: 9px 16px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  user-select: none;
+}
+
+th.ghs-th-sort {
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-apple),
+              background-color var(--duration-fast) var(--ease-apple);
+}
+
+button.ghs-th-sort {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  min-height: 28px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-apple),
+              background-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-th-sort:hover {
+  color: var(--text-primary);
+}
+
+.ghs-th-sort.is-sorted {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ghs-sort-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: middle;
+  opacity: 0.6;
+}
+
+.ghs-sort-arrow svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ghs-th-sort.is-sorted .ghs-sort-arrow {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Rows */
+.ghs-row {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--separator);
+  transition: background-color 110ms var(--ease-apple);
+}
+
+.ghs-row:last-child {
+  border-bottom: none;
+}
+
+.ghs-row:hover {
+  background-color: var(--bg-row-hover);
+}
+
+.ghs-row.is-selected,
+.ghs-row[aria-selected="true"] {
+  background-color: var(--bg-row-selected);
+}
+
+.ghs-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background-color: var(--bg-row-selected);
+}
+
+.ghs-table td {
+  padding: 8px 16px;
+  vertical-align: middle;
+}
+
+.ghs-cell-name {
+  width: 100%;
+  max-width: 0;
+  min-width: 220px;
+}
+
+.ghs-cell-size {
+  width: 112px;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghs-table thead th.ghs-cell-size,
+.ghs-table thead th[data-col="size"] {
+  text-align: right;
+}
+
+.ghs-cell-mtime {
+  width: 180px;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghs-cell-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* File Link, Icon & Name Hierarchy */
+.ghs-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 2px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.ghs-file-link:hover .ghs-file-name {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.ghs-cell-name:has(.ghs-parent-jump) .ghs-file-link {
+  max-width: calc(100% - 40px);
+  vertical-align: middle;
+}
+
+.ghs-parent-jump {
+  color: var(--text-secondary);
+  font-weight: 500;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.ghs-parent-jump:hover,
+.ghs-parent-jump:hover .ghs-file-name {
+  color: var(--accent);
+}
+
+.ghs-file-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-secondary);
+}
+
+.ghs-file-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+/* Category Icon Tints (all contrast-verified in Light & Dark modes) */
+.icon-folder {
+  background-color: var(--folder-bg);
+  color: var(--folder-tint);
+}
+
+.icon-code {
+  background-color: var(--icon-code-bg);
+  color: var(--icon-code);
+}
+
+.icon-markdown {
+  background-color: var(--icon-markdown-bg);
+  color: var(--icon-markdown);
+}
+
+.icon-image {
+  background-color: var(--icon-image-bg);
+  color: var(--icon-image);
+}
+
+.icon-media {
+  background-color: var(--icon-media-bg);
+  color: var(--icon-media);
+}
+
+.icon-pdf {
+  background-color: var(--icon-pdf-bg);
+  color: var(--icon-pdf);
+}
+
+.icon-archive {
+  background-color: var(--icon-archive-bg);
+  color: var(--icon-archive);
+}
+
+.icon-apple {
+  background-color: var(--icon-apple-bg);
+  color: var(--icon-apple);
+}
+
+.icon-android {
+  background-color: var(--icon-android-bg);
+  color: var(--icon-android);
+}
+
+.icon-doc {
+  background-color: var(--icon-doc-bg);
+  color: var(--icon-doc);
+}
+
+.ghs-file-title-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.ghs-file-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghs-row.is-dir .ghs-file-name {
+  font-weight: 600;
+}
+
+.ghs-row.is-file .ghs-file-name {
+  font-weight: 500;
+}
+
+.ghs-file-submeta {
+  display: none;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Desktop vs Mobile Row Action Containers */
+.ghs-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  opacity: 0.82;
+  transition: opacity var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-row:hover .ghs-row-actions,
+.ghs-row:focus-within .ghs-row-actions,
+.ghs-row.is-selected .ghs-row-actions {
+  opacity: 1;
+}
+
+.ghs-action-delete:hover:not(:disabled):not([aria-disabled="true"]),
+.ghs-action-delete:focus-visible {
+  background-color: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ghs-mobile-actions {
+  display: none;
+}
+
+/* ==========================================================================
+   6. States: Loading Skeleton, Empty Folder & Error Feedback
+   ========================================================================== */
+
+.ghs-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 56px 24px;
+  gap: 10px;
+  background-color: var(--bg-surface);
+}
+
+.ghs-state-box:has(.ghs-skeleton-row) {
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  text-align: left;
+}
+
+.ghs-state-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-lg);
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.ghs-state-icon svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ghs-state-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  color: var(--text-primary);
+}
+
+.ghs-state-desc {
+  margin: 0;
+  max-width: 420px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.ghs-state-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+@keyframes ghs-skeleton-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ghs-skeleton-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  align-self: stretch;
+  gap: 12px;
+  min-height: 50px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--separator);
+  background-color: var(--bg-surface);
+  animation: ghs-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.ghs-skeleton-row:last-child {
+  border-bottom: none;
+}
+
+.ghs-skeleton-row:empty::before {
+  content: "";
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background-color: var(--bg-surface-tertiary);
+  flex-shrink: 0;
+}
+
+.ghs-skeleton-row:empty::after {
+  content: "";
+  height: 13px;
+  width: min(280px, 58%);
+  border-radius: 6px;
+  background-color: var(--bg-surface-tertiary);
+}
+
+.ghs-skeleton-row > * {
+  background-color: var(--bg-surface-tertiary);
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   7. Inline README Card & Standalone File Preview (?raw=false)
+   ========================================================================== */
+
+.ghs-readme-card,
+.ghs-standalone-preview {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--separator-opaque);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.ghs-standalone-preview > .ghs-readme-card {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ghs-readme-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  background-color: var(--bg-surface-secondary);
+  border-bottom: 1px solid var(--separator-opaque);
+}
+
+.ghs-readme-header.ghs-standalone-header {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ghs-standalone-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.ghs-standalone-title-wrap .ghs-readme-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghs-standalone-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ghs-readme-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ghs-readme-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+.ghs-readme-body {
+  padding: 24px 28px;
+}
+
+.ghs-standalone-preview .ghs-quicklook-stage {
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--bg-surface);
+}
+
+.ghs-code-preview,
+.ghs-standalone-preview pre:not(.markdown-body pre) {
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 4;
+  font-family: var(--font-mono);
+  font-size: 0.84375rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.ghs-code-preview code {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.ghs-standalone-preview img:not(.markdown-body img) {
+  display: block;
+  max-width: 100%;
+  max-height: 75vh;
+  height: auto;
+  margin: 20px auto;
+  border-radius: var(--radius-md);
+}
+
+.ghs-standalone-preview video {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  background-color: #000000;
+}
+
+.ghs-standalone-preview audio {
+  display: block;
+  width: min(100%, 480px);
+  margin: 32px auto;
+}
+
+.ghs-standalone-preview iframe,
+.ghs-standalone-preview embed {
+  display: block;
+  width: 100%;
+  min-height: 72vh;
+  border: 0;
+}
+
+/* ==========================================================================
+   8. Apple DocC Adaptive Light & Dark Markdown Body (.markdown-body)
+   ========================================================================== */
+
+.markdown-body {
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.65;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0 !important;
+}
+
+.markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  margin-top: 1.6em;
+  margin-bottom: 0.65em;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.018em;
+  color: var(--text-primary);
+}
+
+.markdown-body h1 {
+  font-size: 1.625rem;
+  font-weight: 700;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--separator);
+}
+
+.markdown-body h2 {
+  font-size: 1.3125rem;
+  font-weight: 600;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--separator);
+}
+
+.markdown-body h3 {
+  font-size: 1.125rem;
+}
+
+.markdown-body h4 {
+  font-size: 1rem;
+}
+
+.markdown-body h5 {
+  font-size: 0.9375rem;
+}
+
+.markdown-body h6 {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.markdown-body p,
+.markdown-body ul,
+.markdown-body ol,
+.markdown-body dl,
+.markdown-body blockquote,
+.markdown-body pre,
+.markdown-body table,
+.markdown-body details {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  padding-left: 1.65rem;
+}
+
+.markdown-body li + li {
+  margin-top: 0.28rem;
+}
+
+.markdown-body li > p {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-body ul ul,
+.markdown-body ul ol,
+.markdown-body ol ol,
+.markdown-body ol ul {
+  margin-top: 0.28rem;
+  margin-bottom: 0;
+}
+
+/* Task Lists */
+.markdown-body input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 0.45em 0.15em 0;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+
+.markdown-body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+.markdown-body a:hover {
+  color: var(--accent-hover);
+  text-decoration-thickness: 2px;
+}
+
+.markdown-body strong {
+  font-weight: 600;
+}
+
+/* Inline Code & Fenced Code Blocks */
+.markdown-body code,
+.markdown-body tt {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.18em 0.42em;
+  border-radius: 6px;
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  color: var(--text-primary);
+}
+
+.markdown-body pre {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  overflow-x: auto;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+.markdown-body pre code,
+.markdown-body pre tt {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.84375rem;
+  color: var(--text-primary);
+  white-space: pre;
+}
+
+/* Blockquotes */
+.markdown-body blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 10px 16px;
+  border-left: 3.5px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-secondary);
+}
+
+.markdown-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Tables */
+.markdown-body table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 8px 13px;
+  border: 1px solid var(--separator-opaque);
+  text-align: left;
+}
+
+.markdown-body th {
+  background-color: var(--bg-surface-secondary);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.markdown-body tr:nth-child(even) td {
+  background-color: rgba(128, 128, 128, 0.035);
+}
+
+/* Images & Media */
+.markdown-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator);
+}
+
+@media (prefers-color-scheme: dark) {
+  .markdown-body img {
+    filter: brightness(0.95);
+  }
+}
+
+.markdown-body hr {
+  height: 1px;
+  margin: 1.5rem 0;
+  border: 0;
+  background-color: var(--separator-opaque);
+}
+
+.markdown-body kbd,
+.ghs-footer kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  box-shadow: 0 1px 0 var(--separator-opaque);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* ==========================================================================
+   9. Application Footer
+   ========================================================================== */
+
+.ghs-footer {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  border-top: 1px solid var(--separator);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--text-tertiary);
+  font-size: 0.75rem;
+}
+
+/* ==========================================================================
+   10. Compact Horizontal Size Class (<= 767px — iOS Files Touch Layout)
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .ghs-toolbar-inner {
+    max-width: 100%;
+    padding: 8px 12px 10px;
+    gap: 8px;
+  }
+
+  .ghs-brand {
+    order: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  .ghs-brand-title {
+    max-width: 165px;
+  }
+
+  .ghs-toolbar-actions {
+    order: 2;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  #ghs-auth-slot {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ghs-toolbar-actions .ghs-btn {
+    flex-shrink: 1;
+    max-width: 100%;
+    padding: 0 10px;
+  }
+
+  .ghs-toolbar-actions .ghs-btn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ghs-search-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: 100%;
+    min-width: 100%;
+  }
+
+  /* 16px (1rem) prevents iOS Safari automatic zoom-on-focus; 44px touch height */
+  .ghs-search-input {
+    height: 44px;
+    padding-right: 46px;
+    font-size: 1rem;
+  }
+
+  .ghs-search-kbd {
+    display: none;
+  }
+
+  .ghs-search-clear {
+    width: 38px;
+    height: 38px;
+    right: 3px;
+  }
+
+  .ghs-search-clear::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+
+  /* Enforce >= 44x44px hit targets across all interactive buttons on mobile */
+  .ghs-btn,
+  .ghs-btn-sm,
+  .ghs-btn-icon,
+  .ghs-btn-icon.ghs-btn-sm {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .ghs-btn-icon,
+  .ghs-btn-icon.ghs-btn-sm {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ghs-user-pill {
+    min-height: 44px;
+    max-width: 140px;
+  }
+
+  .ghs-main {
+    padding: 12px 12px 28px;
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    gap: 12px;
+  }
+
+  .ghs-context-bar {
+    max-width: 100%;
+  }
+
+  .ghs-summary-bar,
+  .ghs-summary-count {
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .ghs-state-actions .ghs-btn,
+  .ghs-standalone-actions .ghs-btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .ghs-path-link,
+  .ghs-path-current {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.875rem;
+  }
+
+  .ghs-path-link {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  /* Convert desktop multicolumn table into iOS Files touch rows */
+  .ghs-table,
+  .ghs-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .ghs-table thead {
+    display: none;
+  }
+
+  .ghs-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 58px;
+    padding: 6px 12px;
+  }
+
+  .ghs-cell-name {
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .ghs-cell-size,
+  .ghs-cell-mtime {
+    display: none !important;
+  }
+
+  .ghs-cell-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    width: auto;
+    padding: 0;
+  }
+
+  .ghs-file-link {
+    width: 100%;
+    min-height: 46px;
+    padding: 4px 0;
+    gap: 12px;
+  }
+
+  .ghs-cell-name:has(.ghs-parent-jump) .ghs-file-link {
+    width: auto;
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  .ghs-file-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .ghs-file-name {
+    font-size: 1rem;
+  }
+
+  .ghs-file-submeta {
+    display: block;
+  }
+
+  .ghs-row-actions {
+    display: none !important;
+  }
+
+  .ghs-mobile-actions {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .ghs-readme-header {
+    padding: 12px 16px;
+  }
+
+  .ghs-readme-body {
+    padding: 18px 16px;
+  }
+
+  .ghs-footer {
+    padding: 14px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Pagination keeps the number of file controls in the document bounded. */
+.ghs-pager {
+  background: var(--bg-surface-secondary);
+  border-top: 1px solid var(--separator);
+  padding: 12px;
+  gap: 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ghs-pager .ghs-btn { min-width: 5.5rem; }
+.ghs-pager input {
+  width: 4.5em;
+  font: inherit;
+  text-align: center;
+  min-height: 32px;
+  border: 1px solid var(--separator-opaque);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.ghs-preview-notice {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+.ghs-preview-notice a { color: var(--accent-text); }
+.ghs-row { scroll-margin-top: var(--toolbar-height, 72px); }
+.ghs-options { display: contents; }
+#ghs-btn-more, .ghs-sort-mobile { display: none; }
+
+@media (max-width: 767px) {
+  .ghs-brand {
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+  .ghs-toolbar-actions { flex: 0 0 auto; }
+  #ghs-btn-more { display: inline-flex; }
+  .ghs-options { display: none; }
+  #ghs-btn-more[aria-expanded="true"] + .ghs-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: max(12px, env(safe-area-inset-right, 0px));
+    width: min(20rem, calc(100% - 24px));
+    max-height: calc(100dvh - var(--toolbar-height, 120px) - 24px);
+    overflow: auto;
+    padding: 8px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--separator-opaque);
+    background-color: var(--bg-surface-elevated);
+    box-shadow: var(--shadow-card);
+  }
+  .ghs-options .ghs-btn { justify-content: flex-start; white-space: normal; }
+  .ghs-sort-mobile {
+    display: flex;
+    gap: 8px;
+    padding-left: 10px;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+  .ghs-sort-mobile select {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 68%;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--text-primary);
+    background-color: var(--bg-surface-secondary);
+    border: 1px solid var(--separator-opaque);
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+  }
+  .ghs-pager input { min-height: 44px; font-size: 1rem; }
+}

@@ -1,45 +1,29 @@
-#!/bin/bash -
-
-set -eu
-
-ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
-cd "$ROOT_DIR"
-mkdir -p dist
-
-BASE_VERSION=$(git describe --abbrev=0 --tags 2>/dev/null || true)
-if [[ -z "$BASE_VERSION" ]]
-then
-	VERSION="dev"
-else
-	VERSION="$BASE_VERSION"
-	REVCNT=$(git rev-list --count HEAD)
-	DEVCNT=$(git rev-list --count "$BASE_VERSION")
-	if test "$REVCNT" != "$DEVCNT"
-	then
-		VERSION="$VERSION.dev$((REVCNT - DEVCNT))"
-	fi
-fi
-echo "VER: $VERSION"
-
-GITCOMMIT=$(git rev-parse HEAD)
-BUILDTIME=$(date -u +%Y/%m/%d-%H:%M:%S)
-
-LDFLAGS="-X main.VERSION=$VERSION -X main.BUILDTIME=$BUILDTIME -X main.GITCOMMIT=$GITCOMMIT"
-if [[ -n "${EX_LDFLAGS:-""}" ]]
-then
-	LDFLAGS="$LDFLAGS $EX_LDFLAGS"
-fi
-
-build() {
-	echo "$1 $2 ..."
-	GOOS=$1 GOARCH=$2 go build \
-		-ldflags "$LDFLAGS" \
-		-o dist/gohttpserver-${3:-""} \
-		./cmd/gohttpserver
+#!/usr/bin/env bash
+# Local builds and release targets share version metadata and flags.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}
+revision=${GITCOMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}
+built=${BUILDTIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+ldflags="-s -w -X main.VERSION=$version -X main.BUILDTIME=$built -X main.GITCOMMIT=$revision ${EX_LDFLAGS:-}"
+export CGO_ENABLED=0
+build_target() {
+  echo "Building $1/$2 $version"
+  GOOS="$1" GOARCH="$2" GOARM=7 go build -mod=readonly -trimpath -ldflags "$ldflags" -o "$3" ./cmd/gohttpserver
 }
+if [[ ${1:-} == --local ]]; then
+  build_target "$(go env GOOS)" "$(go env GOARCH)" "${2:-bin/gohttpserver}"
+  exit
+fi
 
-build linux arm linux-arm
-build darwin amd64 mac-amd64
-build linux amd64 linux-amd64
-build linux 386 linux-386
-build windows amd64 win-amd64.exe
+out=${DIST_DIR:-dist}
+mkdir -p "$out"
+# Keep the existing artifact names used by deployment scripts.
+for arch in amd64 arm64 386; do
+  build_target linux "$arch" "$out/gohttpserver-linux-$arch"
+  build_target windows "$arch" "$out/gohttpserver-win-$arch.exe"
+done
+build_target linux arm "$out/gohttpserver-linux-arm"
+for arch in amd64 arm64; do
+  build_target darwin "$arch" "$out/gohttpserver-mac-$arch"
+done

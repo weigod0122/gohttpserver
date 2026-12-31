@@ -1,290 +1,125 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en" data-qr="[[.Prefix]]/-/[[urlhash "assets/js/qrcode.js"]]" data-markdown="[[.Prefix]]/-/[[urlhash "assets/js/showdown-1.6.4.min.js"]]" data-prefix="[[.Prefix]]" data-title="[[.Title]]" data-theme="[[.Theme]]" data-auth-type="[[.AuthType]]">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#2563eb">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>[[.Title]]</title>
-  <link rel="icon" type="image/svg+xml" href="[[.Prefix]]/-/assets/favicon.svg" />
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/bootstrap-3.3.5/css/bootstrap.min.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/font-awesome-4.6.3/css/font-awesome.min.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/css/github-markdown.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/css/dropzone.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/css/scrollUp-image.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/css/style.css">
-  <link rel="stylesheet" type="text/css" href="[[.Prefix]]/-/assets/themes/[[.Theme]].css">
+  <link rel="icon" type="image/svg+xml" href="[[.Prefix]]/-/[[urlhash "assets/favicon.svg"]]">
+  <link rel="stylesheet" href="[[.Prefix]]/-/[[urlhash "assets/css/apple-tokens.css"]]">
+  <link rel="stylesheet" href="[[.Prefix]]/-/[[urlhash (printf "assets/themes/%s.css" .Theme)]]">
+  <link rel="stylesheet" href="[[.Prefix]]/-/[[urlhash "assets/css/apple-layout.css"]]">
+  <link rel="stylesheet" href="[[.Prefix]]/-/[[urlhash "assets/css/apple-sheets.css"]]">
 </head>
+<body class="ghs-app">
+  <a href="#ghs-main-content" class="ghs-skip-link">Skip to files</a>
 
-<body id="app">
-  <nav class="navbar navbar-default app-navbar">
-    <div class="container app-nav-inner">
-        <div class="navbar-header">
-          <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#bs-example-navbar-collapse-2">
-            <span class="sr-only">Toggle navigation</span>
-            <span class="icon-bar"></span>
-            <span class="icon-bar"></span>
-            <span class="icon-bar"></span>
-          </button>
-          <a class="navbar-brand" href="[[.Prefix]]/">
-            <span class="brand-mark"><i class="fa fa-folder-open"></i></span>
-            <span class="brand-copy">
-              <strong>[[.Title]]</strong>
-              <small>File workspace</small>
-            </span>
-          </a>
-        </div>
-        <div class="collapse navbar-collapse" id="bs-example-navbar-collapse-2">
-          <ul class="nav navbar-nav">
-            <li class="hidden-xs">
-              <a href="javascript:void(0)" v-on:click='genQrcode()'>
-                <i class="fa fa-mobile"></i> Open on phone
-                <span class="glyphicon glyphicon-qrcode"></span>
-              </a>
-            </li>
-            [[if eq .AuthType "openid"]]
-            <template v-if="!user.email">
-              <a href="/-/login" class="btn btn-sm btn-default navbar-btn">
-                Sign in <span class="glyphicon glyphicon-user"></span>
-              </a>
-            </template>
-            <template v-else>
-              <a href="/-/logout" class="btn btn-sm btn-default navbar-btn">
-                <span v-text="user.name"></span>
-                <i class="fa fa-sign-out"></i>
-              </a>
-            </template>
-            [[end]]
-            [[if eq .AuthType "oauth2-proxy"]]
-            <template v-if="!user.email">
-                <a href="#" class="btn btn-sm btn-default navbar-btn">
-                    Guest <span class="glyphicon glyphicon-user"></span>
-                </a>
-            </template>
-            <template v-else>
-                <a href="/-/logout" class="btn btn-sm btn-default navbar-btn">
-                    <span v-text="user.name"></span>
-                    <i class="fa fa-sign-out"></i>
-                </a>
-            </template>
-            [[end]]
-          </ul>
-          <form class="navbar-form navbar-right app-search" role="search">
-            <div class="input-group search-field">
-              <span class="input-group-addon"><i class="fa fa-search"></i></span>
-              <input type="text" name="search" class="form-control" placeholder="Search files..." v-bind:value="search">
-              <span class="input-group-btn">
-                <button class="btn btn-default" type="submit" aria-label="Search">
-                  Search
-                </button>
-              </span>
-            </div>
-          </form>
-          <ul id="nav-right-bar" class="nav navbar-nav navbar-right">
-          </ul>
-        </div>
-    </div>
-  </nav>
-  <main class="container app-main">
-    <div class="col-md-12 app-column">
-      <ol class="breadcrumb path-breadcrumb" aria-label="Current path">
-        <li>
-          <a v-on:click='changePath("/", $event)' href="/" title="Home"><i class="fa fa-home"></i><span class="hidden-xs"> Home</span></a>
-        </li>
-        <li v-for="bc in breadcrumb.slice(0, breadcrumb.length-1)">
-          <a v-on:click='changePath(bc.path, $event)' href="{{bc.path}}">{{bc.name}}</a>
-        </li>
-        <li v-if="breadcrumb.length >= 1">
-          {{breadcrumb.slice(-1)[0].name}}
-        </li>
-      </ol>
-      <section class="file-browser" v-if="!previewMode">
-        <div class="browser-toolbar">
-          <div class="toolbar-heading">
-            <span class="toolbar-icon"><i class="fa fa-folder-open"></i></span>
-            <div>
-              <h1>Files</h1>
-              <p>Browse and manage this directory</p>
-            </div>
-          </div>
-          <div class="toolbar-actions">
-            <button class="btn btn-default" onclick="history.back()" title="Go back">
-              <i class="fa fa-arrow-left"></i><span class="button-label"> Back</span>
-            </button>
-            <button class="btn btn-default" v-on:click='toggleHidden()' v-bind:class='{ active: showHidden }' title="Show or hide dotfiles">
-              <i class="fa" v-bind:class='showHidden ? "fa-eye" : "fa-eye-slash"'></i><span class="button-label"> Hidden</span>
-            </button>
-            <button class="btn btn-primary" v-show="auth.upload" data-toggle="modal" data-target="#upload-modal">
-              <i class="fa fa-cloud-upload"></i><span class="button-label"> Upload</span>
-            </button>
-            <button class="btn btn-default" v-show="auth.delete" @click="makeDirectory">
-              <i class="fa fa-folder-o"></i><span class="button-label"> New folder</span>
-            </button>
-          </div>
-        </div>
-        <div class="table-responsive file-table-wrap">
-        <table class="table table-hover file-table">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Size</th>
-            <th class="hidden-xs">
-              <button class="table-sort" v-on:click='mtimeTypeFromNow = !mtimeTypeFromNow'>Modified <i class="fa fa-exchange"></i></button>
-            </th>
-            <th class="actions-heading">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="f in computedFiles" v-bind:class='f.type == "dir" ? "is-directory" : "is-file"'>
-            <td class="file-name-cell">
-              <a class="file-link" v-on:click='clickFileOrDir(f, $event)' href="{{getEncodePath(f.name)}}">
-                <span class="file-icon"><i class="fa" v-bind:class='genFileClass(f)'></i></span>
-                <span class="file-name">{{f.name}}</span>
-              </a>
-              <!-- for search -->
-              <button v-show="f.type == 'file' && f.name.indexOf('/') >= 0" class="btn btn-default btn-xs parent-folder" @click="changeParentDirectory(f.path)" title="Open containing folder">
-                <i class="fa fa-folder-open-o"></i>
-              </button>
-            </td>
-            <td class="file-meta"><span v-if="f.type == 'dir'">~</span> {{f.size | formatBytes}}</td>
-            <td class="hidden-xs file-meta">{{formatTime(f.mtime)}}</td>
-            <td class="file-actions">
-              <template v-if="f.type == 'dir'">
-                <a class="btn btn-default btn-xs" href="{{getEncodePath(f.name)}}/?op=archive" title="Download as ZIP">
-                  <span class="hidden-xs">Archive </span><i class="fa fa-file-archive-o"></i>
-                </a>
-                <button class="btn btn-default btn-xs" v-on:click="showInfo(f)" title="Details">
-                    <i class="fa fa-info-circle"></i>
-                </button>
-                <button class="btn btn-default btn-xs btn-danger-ghost" v-if="auth.delete" v-on:click="deletePathConfirm(f, $event)" title="Delete">
-                  <i class="fa fa-trash-o"></i>
-                </button>
-              </template>
-              <template v-if="f.type == 'file'">
-                <a class="btn btn-default btn-xs hidden-xs" href="{{genDownloadURL(f)}}" title="Download">
-                  <span class="hidden-xs">Download</span>
-                  <i class="fa fa-download"></i>
-                </a>
-                <button class="btn btn-default btn-xs bstooltip" data-trigger="manual" data-title="Copied!"
-                  data-clipboard-text="{{genDownloadURL(f)}}" title="Copy download link">
-                  <i class="fa fa-copy"></i>
-                </button>
-                <button class="btn btn-default btn-xs" v-on:click="showInfo(f)" title="Details">
-                  <i class="fa fa-info-circle"></i>
-                </button>
-                <button class="btn btn-default btn-xs hidden-xs" v-on:click="genQrcode(f.name)" title="Show QR code">
-                  <span v-if="shouldHaveQrcode(f.name)">QRCode</span>
-                  <i class="fa fa-qrcode"></i>
-                </button>
-                <a class="btn btn-default btn-xs visible-xs" v-if="shouldHaveQrcode(f.name)" href="{{genInstallURL(f.name)}}">
-                  Install <i class="fa fa-cube"></i>
-                </a>
-                <button class="btn btn-default btn-xs btn-danger-ghost" v-if="auth.delete" v-on:click="deletePathConfirm(f, $event)" title="Delete">
-                  <i class="fa fa-trash-o"></i>
-                </button>
-              </template>
-            </td>
-          </tr>
-        </tbody>
-        </table>
-        </div>
-      </section>
-    </div>
-    <div class="col-md-12 app-column" id="preview" v-if="preview.filename">
-      <div class="panel panel-default">
-        <div class="panel-heading">
-          <h3 class="panel-title">
-            <i class="fa" v-bind:class='genFileClass(previewFile)'></i> {{preview.filename}}
-          </h3>
-        </div>
-        <div class="panel-body">
-          <article class="markdown-body">{{{preview.contentHTML }}}
-          </article>
+  <header class="ghs-toolbar" role="banner">
+    <div class="ghs-toolbar-inner">
+      <a id="ghs-brand-link" class="ghs-brand" href="[[.Prefix]]/">
+        <span class="ghs-brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path fill="currentColor" fill-opacity="0.16" d="M2.5 5.5A1.75 1.75 0 0 1 4.25 3.75h3.3c.47 0 .92.19 1.25.52l.95.98h5.99A1.75 1.75 0 0 1 17.5 7v7.75a1.75 1.75 0 0 1-1.75 1.75H4.25A1.75 1.75 0 0 1 2.5 14.75V5.5Z"/>
+            <path d="M10 13.25V8.75M8.1 10.55 10 8.65l1.9 1.9"/>
+          </svg>
+        </span>
+        <span class="ghs-brand-text">
+          <span class="ghs-brand-title">[[.Title]]</span>
+          <span class="ghs-brand-subtitle">File Workspace</span>
+        </span>
+      </a>
+
+      <div class="ghs-search-wrap">
+        <form id="ghs-search-form" class="ghs-search-form" role="search" action="[[.Prefix]]/" method="get">
+          <span class="ghs-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="8.75" cy="8.75" r="5.25"/>
+              <path d="m12.6 12.6 4.15 4.15"/>
+            </svg>
+          </span>
+          <input id="ghs-search-input" class="ghs-search-input" type="search" name="search" placeholder="Search files…" autocomplete="off" spellcheck="false" aria-label="Search files">
+          <button id="ghs-search-clear" class="ghs-search-clear" type="button" aria-label="Clear search" title="Clear search" hidden></button>
+          <kbd class="ghs-search-kbd" aria-hidden="true">/</kbd>
+        </form>
+      </div>
+
+      <div id="ghs-toolbar-actions" class="ghs-toolbar-actions">
+        <button id="ghs-btn-upload" class="ghs-btn ghs-btn-primary" type="button" title="Upload files" hidden>Upload</button>
+        <button id="ghs-btn-more" class="ghs-btn ghs-btn-secondary ghs-btn-icon" type="button" aria-label="More options" aria-expanded="false" aria-controls="ghs-options">…</button>
+        <div id="ghs-options" class="ghs-options">
+          <label for="ghs-sort" class="ghs-sort-mobile">Sort by
+            <select id="ghs-sort">
+              <option value="name-asc">Name (A–Z)</option>
+              <option value="name-desc">Name (Z–A)</option>
+              <option value="size-desc">Largest first</option>
+              <option value="size-asc">Smallest first</option>
+              <option value="mtime-desc">Newest first</option>
+              <option value="mtime-asc">Oldest first</option>
+            </select>
+          </label>
+          <button id="ghs-btn-mkdir" class="ghs-btn ghs-btn-secondary" type="button" title="Create a new folder" hidden>New Folder</button>
+          <button id="ghs-btn-hidden" class="ghs-btn ghs-btn-ghost" type="button" aria-pressed="false" title="Show or hide dotfiles">Hidden Files</button>
+          <button id="ghs-btn-phone-qr" class="ghs-btn ghs-btn-ghost" type="button" title="Show QR code for mobile access">Phone QR</button>
+          <div id="ghs-auth-slot" class="ghs-auth-slot"[[if and (ne .AuthType "openid") (ne .AuthType "oauth2-proxy")]] hidden[[end]]>[[if eq .AuthType "openid"]]<a class="ghs-btn ghs-btn-secondary ghs-btn-sm" href="[[.Prefix]]/-/login">Sign In</a>[[end]]</div>
         </div>
       </div>
     </div>
-    <div class="col-md-12 app-column" id="content">
-      <!-- Small qrcode modal -->
-      <div id="qrcode-modal" class="modal fade" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header">
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-              <h4 class="modal-title">
-                <span id="qrcode-title"></span>
-                <a style="font-size: 0.6em" href="#" id="qrcode-link">[view]</a>
-              </h4>
-            </div>
-            <div class="modal-body clearfix">
-              <div id="qrcodeCanvas" class="pull-left"></div>
-              <div id="qrcodeRight" class="pull-left">
-                <p>
-                  <a href="#">下载链接</a>
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- Upload modal-->
-      <div id="upload-modal" class="modal fade" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header">
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-              <h4 class="modal-title">
-                <i class="fa fa-upload"></i> File upload
-              </h4>
-            </div>
-            <div class="modal-body">
-              <form action="#" class="dropzone" id="upload-form"></form>
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn btn-default" @click="removeAllUploads">Remove all</button>
-              <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <!-- File info modal -->
-      <div id="file-info-modal" class="modal fade" tabindex="-1" role="dialog">
-        <div class="modal-dialog">
-          <div class="modal-content">
-            <div class="modal-header">
-              <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-              <h4 class="modal-title">
-                <span id="file-info-title"></span>
-              </h4>
-            </div>
-            <div class="modal-body">
-              <pre id="file-info-content"></pre>
-            </div>
-          </div>
-        </div>
+  </header>
+
+  <main id="ghs-main-content" class="ghs-main" role="main" tabindex="-1">
+    <div id="ghs-context-bar" class="ghs-context-bar">
+      <nav id="ghs-pathbar" class="ghs-pathbar" aria-label="Current folder path"></nav>
+      <div class="ghs-summary-bar">
+        <div id="ghs-summary-count" class="ghs-summary-count"></div>
       </div>
     </div>
+
+    <section id="ghs-browser-section" class="ghs-browser-card" aria-label="Directory contents">
+      <div id="ghs-table-container" class="ghs-table-wrap"></div>
+      <nav id="ghs-pager" class="ghs-pager" aria-label="Pages" hidden></nav>
+      <div id="ghs-state-container">
+        <noscript>
+          <div class="ghs-state-box" role="alert">
+            <h2 class="ghs-state-title">JavaScript Required</h2>
+            <p class="ghs-state-desc">Enable JavaScript in your browser to browse, preview, and transfer files in this workspace.</p>
+          </div>
+        </noscript>
+      </div>
+    </section>
+
+    <section id="ghs-standalone-section" class="ghs-standalone-preview" aria-label="File preview" hidden></section>
+
+    <section id="ghs-readme-section" class="ghs-readme-card" aria-label="Directory README" hidden></section>
   </main>
-  <script>
-    window.URL_PFEFIX = "[[.Prefix]]"
-  </script>
-  <script src="[[.Prefix]]/-/assets/js/jquery-3.1.0.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/jquery.qrcode.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/jquery.scrollUp.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/qrcode.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/vue-1.0.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/showdown-1.6.4.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/moment.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/dropzone.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/underscore-min.js"></script>
-  <script src="[[.Prefix]]/-/assets/js/clipboard-1.5.12.min.js"></script>
-  <script src="[[.Prefix]]/-/assets/bootstrap-3.3.5/js/bootstrap.min.js"></script>
-  <script src='[[.Prefix]]/-/assets/[["js/index.js" | urlhash ]]'></script>
-  <!-- <script src="[[.Prefix]]/-/assets/js/index.js"></script> -->
-  <!--Sync status bar color with border-color on mobile platforms.-->
-  <script>
-    var META = document.getElementsByTagName("meta");
-    META[2]["content"]=$('.navbar').css('border-color');
-  </script>
-</body>
 
+  <footer class="ghs-footer" role="contentinfo">
+    <span id="ghs-version-label">GoHTTPServer</span>
+    <span aria-label="Keyboard shortcuts">
+      <kbd>/</kbd> Search &middot; <kbd>Space</kbd> Quick Look &middot; <kbd>&uarr;&darr;</kbd> Navigate
+    </span>
+  </footer>
+
+  <div id="ghs-sheet-root"></div>
+  <div id="ghs-toast-container" class="ghs-toast-container" aria-live="polite" aria-atomic="false"></div>
+
+  <script>
+    (function () {
+      var rootEl = document.documentElement;
+      var data = rootEl && rootEl.dataset ? rootEl.dataset : {};
+      window.GHS = window.GHS || {};
+      window.GHS.config = {
+        prefix: data.prefix || (rootEl ? rootEl.getAttribute('data-prefix') || '' : ''),
+        title: data.title || (rootEl ? rootEl.getAttribute('data-title') || '' : '') || 'GoHTTPServer',
+        theme: data.theme || (rootEl ? rootEl.getAttribute('data-theme') || '' : '') || 'black',
+        authType: data.authType || (rootEl ? rootEl.getAttribute('data-auth-type') || '' : '')
+      };
+    })();
+  </script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/icons.js"]]"></script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/api.js"]]"></script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/preview.js"]]"></script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/upload.js"]]"></script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/sheets.js"]]"></script>
+  <script src="[[.Prefix]]/-/[[urlhash "assets/js/app.js"]]"></script>
+</body>
 </html>

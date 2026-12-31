@@ -1,23 +1,25 @@
-before:
-  hooks:
-    - go mod tidy
+version: 2
+project_name: gohttpserver
 builds:
-  - env:
-      - CGO_ENABLED=0
+  - env: [CGO_ENABLED=0]
     main: ./cmd/gohttpserver
-    ldflags: -s -w -X main.VERSION={{.Version}} -X main.BUILDTIME={{.Date}} -X main.GITCOMMIT={{.Commit}}
-    goos:
-      - linux
-      - darwin
-      - windows
-    goarch:
-      - amd64
-      - arm64
-      - "386"
-    goarm:
-      - "6"
+    flags: [-trimpath, -mod=readonly]
+    ldflags:
+      - -s -w -X main.VERSION={{.Version}} -X main.BUILDTIME={{.Date}} -X main.GITCOMMIT={{.Commit}}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64, "386", arm]
+    goarm: ["7"]
+    ignore:
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: arm
+      - goos: windows
+        goarch: arm
 brews:
-  - tap:
+  - repository:
       owner: weigod0122
       name: homebrew-tap
-    folder: Formula
+    description: "HTTP file server with an embedded file browser and package distribution"
+    homepage: "https://github.com/weigod0122/gohttpserver"
+    directory: Formula

@@ -1,18 +1,13 @@
-#!/bin/bash
-#
-# article: https://lantian.pub/article/modify-computer/build-arm-docker-image-on-x86-docker-hub-travis-automatic-build.lantian
-
-set -ex
-
-docker run --rm --privileged multiarch/qemu-user-static:register --reset
-echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
-
-IMAGE_NAME="gohttpserver"
-
-# arm linux for respberry
-docker build -t $DOCKER_USERNAME/$IMAGE_NAME:armhf -f docker/Dockerfile.armhf .
-
-# x86 linux
-docker build -t $DOCKER_USERNAME/$IMAGE_NAME:latest -f docker/Dockerfile .
-
-docker push $DOCKER_USERNAME/$IMAGE_NAME
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${DOCKER_USERNAME:?DOCKER_USERNAME is required}"
+: "${DOCKER_PASSWORD:?DOCKER_PASSWORD is required}"
+image="$DOCKER_USERNAME/${IMAGE_NAME:-gohttpserver}"
+printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+args=(--build-arg "VERSION=$(git describe --tags --always --dirty)" --build-arg "GITCOMMIT=$(git rev-parse HEAD)" --build-arg "BUILDTIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+for target in amd64 arm64 arm/v7; do
+  tag=$target
+  if [[ "$target" == arm/v7 ]]; then tag=armhf; fi
+  docker buildx build --platform "linux/$target" "${args[@]}" -f docker/Dockerfile -t "$image:$tag" --push .
+done

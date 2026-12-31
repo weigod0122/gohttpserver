@@ -1,339 +1,164 @@
-# gohttpserver
+# GoHTTPServer
 
-- Goal: Make the best HTTP File Server.
-- Features: Human-friendly UI, file uploading support, direct QR-code generation for Apple & Android install package.
+A single-binary HTTP file server for sharing directories, previewing files, uploading builds and distributing Android and iOS packages. The UI and its dependencies are embedded and work offline.
 
-- 目标: 做最好的HTTP文件服务器
-- 功能: 人性化的UI体验，文件的上传支持，安卓和苹果安装包的二维码直接生成。
+一个自带网页界面的单文件 HTTP 服务器。支持文件预览、目录搜索、上传、打包下载和移动端扫码分发。默认关闭上传和删除，共享目录中的 `.ghs.yml` 可以覆盖这些设置。
 
-**Binaries** can be downloaded from [this repo's releases](https://github.com/weigod0122/gohttpserver/releases/).
+[Download a release](https://github.com/weigod0122/gohttpserver/releases/) · [Mobile screenshot](docs/mobile.png) · [Example configuration](configs/gohttpserver.yml)
 
-## Requirements
-Go 1.16 or newer.
+![GoHTTPServer desktop file list and README preview](docs/desktop.png)
 
-## Project structure
+## Run locally
 
-```text
-├── cmd/gohttpserver/   # executable entry point and build metadata
-├── configs/            # example runtime configuration
-├── docker/             # container build and publish files
-├── pkg/
-│   ├── config/         # defaults, YAML loading, and CLI flags
-│   └── server/         # HTTP service, authentication, archives, IPA, and embedded UI
-├── scripts/            # build and helper scripts
-└── testdata/           # test fixtures and local demo content
+Build this checkout with Go 1.26 or later. The release toolchain is pinned in [.go-version](.go-version).
+
+```sh
+make build
+mkdir -p public
+./bin/gohttpserver --root ./public --addr 127.0.0.1:8000
 ```
 
-## Screenshots
-![screen](testdata/filetypes/gohttpserver.gif)
+Open [the file browser](http://127.0.0.1:8000/). For LAN sharing, specify the desired interface or use `--addr :8000` to listen on all interfaces. Without flags the server shares the current working directory on port 8000. Choose a dedicated share directory and keep server configuration, credentials and TLS keys outside it.
 
-## Features
-1. [x] Support QRCode code generate
-1. [x] Breadcrumb path quick change
-1. [x] All assets package to Standalone binary
-1. [x] Different file type different icon
-1. [x] Support show or hide hidden files
-1. [x] Upload support (auth by token or session)
-1. [x] README.md preview
-1. [x] HTTP Basic Auth
-1. [x] Partial reload pages when directory change
-1. [x] When only one dir under dir, path will combine two together
-1. [x] Directory zip download
-1. [x] Apple ipa auto generate .plist file, qrcode can be recognized by iphone (Require https)
-1. [x] Plist proxy
-1. [ ] Download count statistics
-1. [x] CORS enabled
-1. [ ] Offline download
-1. [ ] Code file preview
-1. [ ] Edit file support
-1. [x] Global file search
-1. [x] Hidden work `download` and `qrcode` in small screen
-1. [x] Theme select support
-1. [x] OK to working behide Nginx
-1. [x] \.ghs.yml support (like \.htaccess)
-1. [ ] Calculate md5sum and sha
-1. [ ] Folder upload
-1. [ ] Support sort by size or modified time
-1. [x] Add version info into index page
-1. [ ] Add api `/-/info/some.(apk|ipa)` to get detail info
-1. [x] Add api `/-/apk/info/some.apk` to get android package info
-1. [x] Auto tag version
-1. [x] Custom title support
-1. [x] Support setting from conf file
-1. [x] Quick copy download link
-1. [x] Show folder size
-1. [x] Create folder
-1. [x] Skip delete confirm when alt pressed
-1. [x] Support unzip zip file when upload(with form: unzip=true)
+For a published version built with the current module path, use `go install github.com/weigod0122/gohttpserver/cmd/gohttpserver@latest`. To install the code in this checkout use `go install ./cmd/gohttpserver`.
 
-## Installation
-```bash
-$ go install github.com/weigod0122/gohttpserver/cmd/gohttpserver@latest
+### Docker
+
+```sh
+docker build -t gohttpserver:local -f docker/Dockerfile .
+docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/public:/app/public:ro" gohttpserver:local
 ```
 
-Or download binaries from [GitHub releases](https://github.com/weigod0122/gohttpserver/releases).
+For a writable share, mount a dedicated writable directory and append `--upload`. Docker builds accept VERSION, GITCOMMIT and BUILDTIME as build arguments. Use Buildx with `--platform linux/arm/v7`, `linux/arm64` or `linux/amd64` to select a target.
 
-## Usage
-Listen on port 8000 of all interfaces, and enable file uploading.
+## File browser
 
-```
-$ gohttpserver -r ./ --port 8000 --upload
-```
+- Use the breadcrumb bar to navigate, or Backspace for the parent folder. Small directories fold chains of single subdirectories up to five levels.
+- Press / or Cmd/Ctrl+K to search. Use the arrow keys, Enter and Space to select, open or preview a file. Escape closes a preview. The browser previews text, code, Markdown, media, PDFs and APK details.
+- Sort by name, modification date or size. On phones the More menu contains sorting, hidden files, new folder and the page QR code. Ordinary listings render 100 rows per page. Search sorts all matches before returning pages of 50.
+- Copy links, show QR codes or download an entire folder as ZIP. The page follows the system appearance. Choose `--theme black`, `cyan` or `green` and set a custom `--title`.
+- The directory README, standalone preview and Quick Look share one Markdown renderer. Previews show a truncation notice when they reach their size limit. Use Download for the original file.
 
-Use command `gohttpserver --help` to see more usage.
+## Configuration and identity
 
-## Docker Usage
-share current directory
+Use `--help` to see all flags. Values are applied in order from defaults, the YAML file specified with `--conf`, then explicit flags. Unknown YAML fields and inconsistent authentication or TLS settings cause startup to fail.
 
-```bash
-$ docker build -t gohttpserver:local -f docker/Dockerfile .
-$ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver gohttpserver:local
-```
+| Setting | Effect |
+| --- | --- |
+| `--upload` | Enable uploads and folder creation. An ordinary upload can replace a file with the same name. |
+| `--delete` | Enable deletion. Alt/Option-click skips the confirmation. Recursive deletion checks permissions throughout the target tree. |
+| `--cert` and `--key` | Serve HTTPS using both supplied files. |
+| `--auth-type http --auth-http USER:PASSWORD` | Require HTTP Basic authentication. Use TLS. Prefer a protected configuration file for credentials. |
+| `--auth-type openid --auth-openid https://login.example.org/openid/` | Use an OpenID provider supporting signed SREG email. Directory rules use the logged-in email. |
+| `--auth-type oauth2-proxy` | Read identity from an authenticating reverse proxy. Restrict the listener to that proxy. |
+| `--prefix /files` | Mount pages, assets, authentication and package endpoints under /files. |
+| `--xheaders` | Honor forwarded headers from a trusted reverse proxy. |
+| `--cors` | Enable cross-origin requests. |
 
-Share current directory with http basic auth
+The authenticating proxy must validate every request and overwrite the identity headers `X-Auth-Request-Email`, `X-Auth-Request-Fullname` (URL-encoded) and `X-Auth-Request-User` (nickname). OpenID and proxy identity supply user-specific capabilities. Configure the reverse proxy to enforce any required read access.
 
-```bash
-$ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver \
-  gohttpserver:local \
-  --auth-type http --auth-http username:password
-```
+OpenID sessions last 12 hours. Without configuration each process generates a random key, so restarting expires sessions. For persistent sessions configure `GHS_SESSION_KEYS` or the YAML field `auth.session_keys`, with the environment taking priority. Use a comma-separated list of independent random keys of at least 32 bytes each. During rotation put the new key first, retain the previous key until outstanding sessions expire, then remove it.
 
-Share current directory with a configured OpenID provider.
+### Directory rules
 
-```bash
-$ docker run -it --rm -p 8000:8000 -v $PWD:/app/public --name gohttpserver \
-  gohttpserver:local \
-  --auth-type openid
-```
-
-To build image yourself, please change the PWD to the root of this repo.
-
-```bash
-$ cd gohttpserver/
-$ docker build -t gohttpserver:local -f docker/Dockerfile .
-```
-
-## Authentication options
-- Enable basic http authentication
-
-  ```sh
-  $ gohttpserver --auth-type http --auth-http username:password
-  ```
-
-- Use openid auth
-
-  ```sh
-  $ gohttpserver --auth-type openid --auth-openid https://login.example-hostname.com/openid/
-  ```
-
-- Use oauth2-proxy with
-
-  ```sh
-  $ gohttpserver --auth-type oauth2-proxy
-  ```
-  You can configure to let a http reverse proxy handling authentication. 
-  When using oauth2-proxy, the backend will use identification info from request headers `X-Auth-Request-Email` as userId and `X-Auth-Request-Fullname` as user's display name. 
-  Please config your oauth2 reverse proxy yourself.
-  More about [oauth2-proxy](https://github.com/oauth2-proxy/oauth2-proxy).
-  
-  All required headers list as following.
-
-  |header|value|
-  |---|---|
-  |X-Auth-Request-Email| userId |
-  |X-Auth-Request-Fullname| user's display name(urlencoded) |
-  |X-Auth-Request-User| user's nickname (mostly email prefix) |
-
-- Enable upload
-
-  ```sh
-  $ gohttpserver --upload
-  ```
-
-- Enable delete and Create folder
-
-  ```sh
-  $ gohttpserver --delete
-  ```
-
-## Advanced usage
-Add access rule by creating a `.ghs.yml` file under a sub-directory. An example:
+Place a `.ghs.yml` in a shared directory. Children inherit settings and can override them. This example leaves anonymous writes disabled and grants one user upload permission.
 
 ```yaml
----
 upload: false
 delete: false
 users:
-- email: "user@example.com"
-  delete: true
-  upload: true
-  token: 4567gf8asydhf293r23r
-```
-
-In this case, if OpenID auth is enabled and `user@example.com` has logged in, that user can delete/upload files under the directory containing the `.ghs.yml` file.
-
-`token` is used for upload. see [upload with curl](#upload-with-curl)
-
-For example, in the following directory hierarchy, users can delete/uploade files in directory `foo`, but he/she cannot do this in directory `bar`.
-
-```
-root -
-  |-- foo
-  |    |-- .ghs.yml
-  |    `-- world.txt 
-  `-- bar
-       `-- hello.txt
-```
-
-User can specify config file name with `--conf`, see [example config.yml](configs/gohttpserver.yml).
-
-To specify which files is hidden and which file is visible, add the following lines to `.ghs.yml`
-
-```yaml
+  - email: user@example.org
+    upload: true
+    delete: false
+    token: "REPLACE_WITH_A_PRIVATE_RANDOM_TOKEN"
 accessTables:
-- regex: block.file
-  allow: false
-- regex: visual.file
-  allow: true
+  - regex: '\.partial$'
+    allow: false
 ```
 
-### ipa plist proxy
-For HTTP-only deployments, configure a plist proxy that you operate yourself. HTTPS deployments do not need a proxy.
+The first matching file-name rule wins. Rules apply to browsing, file access, search and ZIP operations. Configuration files, internal staging files and symbolic links are excluded. A directory with invalid policy is denied. The Hidden Files toggle only changes display of ordinary dotfiles. Review inherited settings before enabling writes. Rotate upload tokens if earlier versions returned a configured token to another user.
 
-```bash
-$ gohttpserver --plistproxy=https://someproxyhost.com/
-```
+## API examples
 
-Test if proxy works:
+The examples assume a writable local service. Prepend the configured prefix to all paths when applicable.
 
 ```sh
-$ http POST https://someproxyhost.com/plist < app.plist
-{
-	"key": "18f99211"
-}
-$ http GET https://someproxyhost.com/plist/18f99211
-# show the app.plist content
+curl -X POST http://127.0.0.1:8000/builds
+curl -F file=@foo.txt http://127.0.0.1:8000/builds/
+curl -F file=@foo.txt -F filename=bar.txt -F "token=$UPLOAD_TOKEN" http://127.0.0.1:8000/builds/
+curl -F file=@pkg.zip -F unzip=true http://127.0.0.1:8000/builds/
 ```
 
-If your ghs running behide nginx server and have https configed. plistproxy will be disabled automaticly.
+Successful mutations return JSON with `success: true` and a root-relative destination. Creating an existing directory is idempotent. A same-name file conflicts with folder creation. ZIP uploads with automatic extraction use an isolated staging directory. They can merge into existing directories but reject file collisions with HTTP 409. The operation leaves an existing same-name ZIP untouched and rolls back new entries if publication fails.
 
-### Upload with CURL
-For example, upload a file named `foo.txt` to directory `somedir`
+| Request | Result |
+| --- | --- |
+| `GET /builds/?json=true` | Files and the current user's upload and delete flags |
+| `GET /builds/?json=true&search=client%20-debug&hidden=false&offset=0&sort=size&order=desc` | Paths containing client and excluding debug. Follow nextOffset while hasMore is true. |
+| `GET /builds/app.apk?op=info` | File metadata and APK details when available |
+| `GET /builds/notes.md?raw=false` | Standalone preview |
+| `GET /builds/index.html?download=true` | Original file bytes. HEAD and byte ranges are supported. |
+| `GET /builds/?op=archive` | ZIP containing permitted entries |
+| `DELETE /builds/old.txt` | Delete an allowed file or folder |
+| `GET /-/sysinfo` | Binary version |
 
-```sh
-$ curl -F file=@foo.txt localhost:8000/somedir
-{"destination":"somedir/foo.txt","success":true}
-# upload with token
-$ curl -F file=@foo.txt -F token=12312jlkjafs localhost:8000/somedir
-{"destination":"somedir/foo.txt","success":true}
+The service refreshes affected index entries after writes. External changes are picked up on the next full scan, scheduled ten minutes after the previous scan. Directory sizes are based on the latest index. Logs include request duration, status, bytes and index rebuild results. SIGINT or SIGTERM stops indexing and allows up to 30 seconds for HTTP shutdown.
 
-# upload and change filename
-$ curl -F file=@foo.txt -F filename=hi.txt localhost:8000/somedir
-{"destination":"somedir/hi.txt","success":true}
-```
+### Transfer budgets
 
-Upload zip file and unzip it (zip file will be delete when finished unzip)
+All limits are per server process and must be positive. YAML keys use underscores in place of hyphens. A request that exceeds a size or entry limit receives HTTP 413. Saturated transfer slots return HTTP 429 with Retry-After.
 
-```
-$ curl -F file=@pkg.zip -F unzip=true localhost:8000/somedir
-{"success": true}
-```
+| Flag | Default | Budget |
+| --- | ---: | --- |
+| `--max-upload-bytes` | 8 GiB | One file, with an extra 1 MiB for multipart overhead |
+| `--max-archive-bytes` | 32 GiB | Total input bytes per directory ZIP |
+| `--max-extract-bytes` | 16 GiB | Expanded bytes per ZIP upload |
+| `--max-archive-files` | 100000 | Entries in either direction |
+| `--max-uploads` | 8 | Concurrent POST requests |
+| `--max-archives` | 4 | Concurrent downloads of folder ZIPs |
+| `--max-extracts` | 2 | Concurrent extractions within the upload budget |
 
-Note: `\/:*<>|` are not allowed in filenames.
+Multipart data above the memory threshold spills to the system temporary directory. Allow disk space there and on the share volume for staging. A client reaching 100% transfer progress still needs the server's success response.
 
-### Deploy with nginx
-Recommended configuration, assume your gohttpserver listening on `127.0.0.1:8200`
+## Reverse proxy and iOS distribution
 
-```
-server {
-  listen 80;
-  server_name your-domain-name.com;
+For HTTPS behind Nginx, run the service with `--addr 127.0.0.1:8200 --prefix /files --xheaders` and preserve the prefix. The following block belongs in the TLS virtual host.
 
-  location / {
-    proxy_pass http://127.0.0.1:8200; # here need to change
-    proxy_redirect off;
-    proxy_set_header  Host    $host;
-    proxy_set_header  X-Real-IP $remote_addr;
-    proxy_set_header  X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header  X-Forwarded-Proto $scheme;
-
-    client_max_body_size 0; # disable upload limit
-  }
+```nginx
+location /files/ {
+    proxy_pass http://127.0.0.1:8200;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $http_host;
+    client_max_body_size 8193m;
 }
 ```
 
-gohttpserver should started with `--xheaders` argument when behide nginx.
+The IPA install page at `/-/ipa/link/builds/app.ipa` links to the manifest at `/-/ipa/plist/builds/app.ipa`. A PNG icon is included when available. Device clients must be able to reach the manifest and package URLs. For HTTP-only deployments an operator-controlled HTTPS endpoint may be supplied via `--plistproxy=https://example.org/plist`. The proxy accepts a POST of the manifest XML, returns JSON such as `{"key":"example"}`, and serves that manifest at the endpoint followed by `/example`.
 
-Refs: <http://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size>
-
-gohttpserver also supports the `--prefix` flag for deployments where `/` is already occupied by another service.
-
-Usage example:
-
-```bash
-# for gohttpserver
-$ gohttpserver --prefix /foo --addr :8200 --xheaders
-```
-
-**Nginx settigns**
-
-```
-server {
-  listen 80;
-  server_name your-domain-name.com;
-
-  location /foo {
-    proxy_pass http://127.0.0.1:8200; # here need to change
-    proxy_redirect off;
-    proxy_set_header  Host    $host;
-    proxy_set_header  X-Real-IP $remote_addr;
-    proxy_set_header  X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header  X-Forwarded-Proto $scheme;
-
-    client_max_body_size 0; # disable upload limit
-  }
-}
-```
-
-## FAQ
-- [How to generate self signed certificate with openssl](http://stackoverflow.com/questions/10175812/how-to-create-a-self-signed-certificate-with-openssl)
-
-### How the query is formated
-The search query follows common format rules just like Google. Keywords are seperated with space(s), keywords with prefix `-` will be excluded in search results.
-
-1. `hello world` means must contains `hello` and `world`
-1. `hello -world` means must contains `hello` but not contains `world`
-
-## Developer Guide
-Dependencies are managed by Go modules. Static assets are embedded into the binary.
+## Development
 
 ```sh
-$ make check
-$ make build
-$ ./bin/gohttpserver --conf configs/gohttpserver.yml
+make check
+make race
+make build
+mkdir -p public
+./bin/gohttpserver --conf configs/gohttpserver.yml
 ```
 
-Run `make release` to build all release targets into `dist/`.
+For browser regression tests install Node.js 22 or later and Playwright Core. Specify the path to an installed Chrome or Chromium browser in CHROME_PATH.
 
-Themes are defined in [pkg/server/assets/themes](pkg/server/assets/themes). The available themes are black, cyan, and green.
+```sh
+npm install --no-save --no-package-lock playwright-core@1.66.1
+CHROME_PATH=/path/to/chrome make test-ui
+```
 
+The UI tests create their own local fixtures, including a 3,000-file directory. The embedded UI has no runtime Node dependency. The code is organized under `cmd/gohttpserver`, `pkg/config`, `pkg/server` and `pkg/server/assets`. Rebuild the binary after editing embedded assets.
 
-## Reference Web sites
+`make release` cross-compiles nine binaries into dist. Targets include Linux amd64, arm64, armv7 and 386, macOS amd64 and arm64, and Windows amd64, arm64 and 386. The GitHub workflow runs tests and a GoReleaser snapshot build on pull requests, main and version tags. Publishing is restricted to version tags after verification succeeds.
 
-* Core lib Vue <https://vuejs.org.cn/>
-* Code Highlight <https://craig.is/making/rainbows>
-* Markdown Parser <https://github.com/showdownjs/showdown>
-* Markdown CSS <https://github.com/sindresorhus/github-markdown-css>
-* Upload support <http://www.dropzonejs.com/>
-* ScrollUp <https://markgoodyear.com/2013/01/scrollup-jquery-plugin/>
-* Clipboard <https://clipboardjs.com/>
-* Underscore <http://underscorejs.org/>
+## License
 
-**Go Libraries**
-
-* [vfsgen](https://github.com/shurcooL/vfsgen) Not using now
-* [go-bindata-assetfs](https://github.com/elazarl/go-bindata-assetfs) Not using now
-* <http://www.gorillatoolkit.org/pkg/handlers>
-
-## LICENSE
-This project is licensed under [MIT](LICENSE).
+[MIT](LICENSE)

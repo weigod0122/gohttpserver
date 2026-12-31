@@ -4,8 +4,8 @@ import (
 	"log"
 	"os"
 
-	"gohttpserver/pkg/config"
-	"gohttpserver/pkg/server"
+	"github.com/weigod0122/gohttpserver/pkg/config"
+	"github.com/weigod0122/gohttpserver/pkg/server"
 )
 
 var (

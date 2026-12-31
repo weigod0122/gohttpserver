@@ -1,0 +1,959 @@
+/*
+ * GoHTTPServer — Apple HIG Modal Sheets, Finder Quick Look, Upload Queue,
+ * AirDrop QR Handoff, Destructive Alerts, Mobile Action Sheet & Toasts
+ *
+ * Layer Discipline (liquid-glass.md, sheets.md):
+ *   - .ghs-sheet sits in the Floating Functional Layer and uses Regular Liquid Glass
+ *     (backdrop-filter: blur(24px) saturate(1.4)) with elevated Dark Mode surface
+ *     differentiation (--bg-surface-elevated: #2C2C2E) and opaque fallbacks under
+ *     prefers-reduced-transparency and prefers-contrast: more.
+ *   - Regular widths (> 767px): centered macOS rounded modal sheet, grabber hidden.
+ *   - Compact widths (<= 767px): iOS bottom sheet sliding up, grabber visible.
+ */
+
+/* ==========================================================================
+   1. Modal Scrim Backdrop & Floating Liquid Glass Sheet
+   ========================================================================== */
+
+.ghs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: var(--backdrop-scrim);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--duration-normal) var(--ease-apple),
+              visibility 0s linear var(--duration-normal);
+}
+
+.ghs-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--duration-normal) var(--ease-apple),
+              visibility 0s linear 0s;
+}
+
+.ghs-sheet {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  width: min(100%, 540px);
+  max-width: 100%;
+  max-height: min(88vh, 860px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--glass-border);
+  background-color: var(--glass-sheet-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sheet);
+  transform: scale(0.97) translateY(8px);
+  transition: transform var(--duration-sheet) var(--ease-apple),
+              opacity var(--duration-normal) var(--ease-apple);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ghs-sheet {
+    background-color: var(--bg-surface-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--separator-opaque);
+  }
+}
+
+.ghs-backdrop.is-open .ghs-sheet,
+.ghs-sheet.is-open,
+dialog.ghs-sheet[open] {
+  transform: scale(1) translateY(0);
+}
+
+dialog.ghs-sheet::backdrop {
+  background-color: var(--backdrop-scrim);
+}
+
+/* Sheet Width Variants (Desktop / Regular Size Class) */
+.ghs-sheet-sm {
+  width: min(100%, 420px);
+}
+
+.ghs-sheet-md {
+  width: min(100%, 560px);
+}
+
+.ghs-sheet-lg {
+  width: min(100%, 880px);
+}
+
+.ghs-sheet-action {
+  width: min(100%, 400px);
+}
+
+/* Grabber: hidden on regular desktop widths (> 767px), shown on compact iOS sheets */
+.ghs-sheet-grabber {
+  display: none;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 2px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(128, 128, 128, 0.44);
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   2. Sheet Header, Scrollable Body & Action Footer
+   ========================================================================== */
+
+.ghs-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--separator);
+  flex-shrink: 0;
+}
+
+.ghs-sheet-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ghs-sheet-heading-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ghs-sheet-close {
+  flex-shrink: 0;
+}
+
+.ghs-sheet-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.ghs-sheet-subtitle {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.ghs-sheet-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ghs-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: 1px solid var(--separator);
+  flex-shrink: 0;
+}
+
+.ghs-sheet-footer-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+/* ==========================================================================
+   3. Upload Dropzone & Determinate Multi-File Queue
+   ========================================================================== */
+
+.ghs-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 20px;
+  border-radius: var(--radius-lg);
+  border: 1.5px dashed var(--separator-opaque);
+  background-color: var(--bg-surface-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-apple),
+              background-color var(--duration-fast) var(--ease-apple),
+              color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-dropzone:hover,
+.ghs-dropzone.is-dragover {
+  border-color: var(--accent);
+  border-style: solid;
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.ghs-dropzone svg {
+  width: 28px;
+  height: 28px;
+  color: var(--accent-text);
+}
+
+.ghs-dropzone input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ghs-upload-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ghs-upload-list:empty {
+  margin-top: 0;
+}
+
+.ghs-upload-item {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ghs-upload-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ghs-upload-item-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ghs-upload-item-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ghs-upload-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ghs-upload-item.is-done .ghs-upload-status,
+.ghs-upload-item.is-complete .ghs-upload-status {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.ghs-upload-item.is-error .ghs-upload-status {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.ghs-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface-tertiary);
+  overflow: hidden;
+}
+
+.ghs-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+  transition: width 120ms linear, background-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-progress-fill.is-complete,
+.ghs-progress-fill.is-done,
+.ghs-progress-fill.is-success,
+.ghs-upload-item.is-complete .ghs-progress-fill,
+.ghs-upload-item.is-done .ghs-progress-fill {
+  background-color: var(--success);
+}
+
+.ghs-progress-fill.is-error,
+.ghs-upload-item.is-error .ghs-progress-fill {
+  background-color: var(--danger);
+}
+
+/* ==========================================================================
+   4. Form Fields, Dynamic Validation & Toggle Rows (entering-data.md)
+   ========================================================================== */
+
+.ghs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ghs-field:last-child {
+  margin-bottom: 0;
+}
+
+.ghs-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ghs-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--separator-opaque);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--duration-fast) var(--ease-apple),
+              box-shadow var(--duration-fast) var(--ease-apple),
+              background-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+
+.ghs-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+.ghs-input.is-invalid,
+.ghs-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+@media (prefers-contrast: more) {
+  .ghs-input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+.ghs-field-error {
+  margin: 2px 0 0;
+  min-height: 1.15em;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--danger);
+}
+
+.ghs-field-error:empty {
+  display: none;
+}
+
+.ghs-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ghs-toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   5. AirDrop-Inspired QR Beam Stage & Copyable URL Box
+   ========================================================================== */
+
+.ghs-qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 6px 0;
+  text-align: center;
+}
+
+/* Always crisp white quiet-zone pad so camera scanners decode reliably in Dark Mode */
+.ghs-qr-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background-color: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+.ghs-qr-frame canvas,
+.ghs-qr-frame img,
+.ghs-qr-frame svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.ghs-url-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  text-align: left;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   6. Finder Quick Look Preview Stage & Metadata Inspector Grid
+   ========================================================================== */
+
+.ghs-quicklook-stage {
+  width: 100%;
+  min-height: 180px;
+  max-height: 54vh;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator-opaque);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.ghs-quicklook-stage > img {
+  display: block;
+  max-width: 100%;
+  max-height: 50vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: auto;
+  padding: 12px;
+}
+
+.ghs-quicklook-stage > video {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  margin: auto;
+  background-color: #000000;
+}
+
+.ghs-quicklook-stage > audio {
+  display: block;
+  width: min(100%, 420px);
+  margin: 36px auto;
+}
+
+.ghs-quicklook-stage > iframe,
+.ghs-quicklook-stage > embed,
+.ghs-quicklook-stage > object {
+  display: block;
+  width: 100%;
+  min-height: 48vh;
+  border: 0;
+}
+
+.ghs-quicklook-stage > pre {
+  margin: 0;
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre;
+  tab-size: 4;
+  overflow: auto;
+}
+
+.ghs-quicklook-stage .markdown-body {
+  padding: 20px;
+  background-color: var(--bg-surface);
+}
+
+.ghs-ql-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 20px;
+  gap: 10px;
+  min-height: 180px;
+}
+
+.ghs-ql-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.ghs-ql-pdf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--separator);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.ghs-ql-pdf-bar a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.ghs-ql-pdf-bar a:hover {
+  text-decoration: underline;
+}
+
+/* Supports both <dl class="ghs-meta-grid"><dt/><dd/></dl> and <div> cards */
+dl.ghs-meta-grid {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: 8px 16px;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  font-size: 0.8125rem;
+}
+
+dl.ghs-meta-grid dt {
+  margin: 0;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+dl.ghs-meta-grid dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.ghs-meta-grid:not(dl) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ghs-meta-grid:not(dl) > * {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-secondary);
+  border: 1px solid var(--separator);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.ghs-meta-grid:not(dl) > * strong,
+.ghs-meta-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.ghs-meta-value {
+  font-size: 0.84375rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.ghs-meta-mono {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* ==========================================================================
+   7. Mobile Row Action Sheet List (.ghs-action-list, .ghs-action-item)
+   ========================================================================== */
+
+.ghs-action-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ghs-action-item {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-apple);
+}
+
+.ghs-action-item:hover,
+.ghs-action-item:active {
+  background-color: var(--bg-row-hover);
+}
+
+.ghs-action-item svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.ghs-action-item.is-danger,
+.ghs-action-item.ghs-btn-danger,
+.ghs-action-item[data-danger="true"] {
+  background-color: transparent;
+  color: var(--danger);
+}
+
+.ghs-action-item.is-danger svg,
+.ghs-action-item.ghs-btn-danger svg,
+.ghs-action-item[data-danger="true"] svg {
+  color: var(--danger);
+}
+
+.ghs-action-item.is-danger:hover,
+.ghs-action-item.ghs-btn-danger:hover,
+.ghs-action-item[data-danger="true"]:hover {
+  background-color: var(--danger-soft);
+}
+
+/* ==========================================================================
+   8. Accessible Non-Blocking Toast Notifications (feedback.md)
+   ========================================================================== */
+
+.ghs-toast-container {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+@keyframes ghs-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ghs-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--separator-opaque);
+  border-left: 3.5px solid var(--accent);
+  box-shadow: var(--shadow-sheet);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  animation: ghs-toast-in var(--duration-normal) var(--ease-apple);
+}
+
+.ghs-toast svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.ghs-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.ghs-toast.is-success .ghs-toast-icon,
+.ghs-toast-success .ghs-toast-icon,
+.ghs-toast[data-type="success"] .ghs-toast-icon {
+  color: var(--success);
+}
+
+.ghs-toast.is-error .ghs-toast-icon,
+.ghs-toast-error .ghs-toast-icon,
+.ghs-toast[data-type="error"] .ghs-toast-icon {
+  color: var(--danger);
+}
+
+.ghs-toast-message {
+  flex: 1 1 auto;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ghs-toast-close {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  flex-shrink: 0;
+  margin-right: -4px;
+}
+
+.ghs-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+
+.ghs-toast.is-success,
+.ghs-toast-success,
+.ghs-toast[data-type="success"] {
+  border-left-color: var(--success);
+}
+
+.ghs-toast.is-error,
+.ghs-toast-error,
+.ghs-toast[data-type="error"] {
+  border-left-color: var(--danger);
+}
+
+.ghs-toast.is-info,
+.ghs-toast-info,
+.ghs-toast[data-type="info"] {
+  border-left-color: var(--accent);
+}
+
+/* ==========================================================================
+   9. Compact Widths (<= 767px — iOS Bottom Sheet & Grabber Presentation)
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .ghs-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .ghs-sheet,
+  .ghs-sheet-sm,
+  .ghs-sheet-md,
+  .ghs-sheet-lg,
+  .ghs-sheet-action {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    transform: translateY(100%);
+    transition: transform var(--duration-sheet) var(--ease-spring);
+  }
+
+  .ghs-backdrop.is-open .ghs-sheet,
+  .ghs-sheet.is-open,
+  dialog.ghs-sheet[open] {
+    transform: translateY(0);
+  }
+
+  .ghs-sheet-grabber {
+    display: block;
+  }
+
+  .ghs-sheet-header {
+    padding: 12px 16px 12px;
+  }
+
+  .ghs-sheet-body {
+    padding: 16px;
+  }
+
+  .ghs-sheet-footer {
+    padding: 12px 16px;
+  }
+
+  .ghs-input {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  dl.ghs-meta-grid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  dl.ghs-meta-grid dd {
+    margin-bottom: 8px;
+  }
+
+  dl.ghs-meta-grid dd:last-child {
+    margin-bottom: 0;
+  }
+
+  .ghs-toast-container {
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+
+  .ghs-toast-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -6px -8px -6px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghs-sheet,
+  .ghs-backdrop.is-open .ghs-sheet,
+  .ghs-sheet.is-open,
+  dialog.ghs-sheet[open] {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .ghs-toast,
+  .ghs-toast.is-leaving {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+.ghs-delete-path {
+  margin: 0 0 0.75rem;
+  font: 0.875rem/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ghs-unzip-help {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: 4px;
+  font-weight: 400;
+  font-size: 0.8125rem;
+}

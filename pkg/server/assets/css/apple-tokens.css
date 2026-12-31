@@ -1,0 +1,284 @@
+/*
+ * GoHTTPServer — Apple HIG Semantic Design Tokens & Accessibility Foundations
+ * Enforces automatic Light/Dark appearance, Liquid Glass tokens (functional layer only),
+ * Dynamic Type rem scaling, and WCAG AA (>= 4.5:1) verified contrast ratios.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Typography (typography.md) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii & Spatial Tokens */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* Motion Curves & Timings (motion.md) */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-sheet: 280ms;
+
+  /* Content Layer Opaque Grouped Surfaces — Light Mode (color.md) */
+  --bg-canvas: #F5F5F7;
+  --bg-surface: #FFFFFF;
+  --bg-surface-secondary: #F2F2F7;
+  --bg-surface-tertiary: #EAEAF0;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-row-hover: rgba(0, 102, 204, 0.05);
+  --bg-row-selected: rgba(0, 102, 204, 0.11);
+
+  /* Functional Layer Liquid Glass — Light Mode (liquid-glass.md) */
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-sheet-bg: rgba(255, 255, 255, 0.84);
+  --glass-border: rgba(0, 0, 0, 0.09);
+  --glass-blur: blur(24px) saturate(1.4);
+  --glass-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+  --glass-shadow-scrolled: 0 1px 0 rgba(0, 0, 0, 0.07), 0 10px 28px rgba(0, 0, 0, 0.08);
+  --backdrop-scrim: rgba(0, 0, 0, 0.32);
+
+  /* Text Hierarchy — Light Mode (all >= 5.0:1 across canvas/surface/secondary/tertiary) */
+  --text-primary: #1D1D1F;
+  --text-secondary: #48484A;
+  --text-tertiary: #636366;
+  --text-on-accent: #FFFFFF;
+  --text-on-danger: #FFFFFF;
+
+  /* Default Accent (Apple Graphite & System Blue) & Semantic Colors — Light Mode */
+  --accent: #0066CC;
+  --accent-hover: #0055B3;
+  --accent-active: #004799;
+  --accent-text: #004799;
+  --accent-rgb: 0, 102, 204;
+  --accent-soft: rgba(0, 102, 204, 0.10);
+  --accent-soft-hover: rgba(0, 102, 204, 0.16);
+
+  --danger: #B81D1D;
+  --danger-hover: #961616;
+  --danger-soft: rgba(184, 29, 29, 0.09);
+
+  --success: #13793B;
+  --success-soft: rgba(19, 121, 59, 0.11);
+
+  --warning: #995400;
+  --warning-soft: rgba(153, 84, 0, 0.11);
+
+  --folder-tint: #0066CC;
+  --folder-bg: rgba(0, 102, 204, 0.11);
+
+  /* File Category Icon Tints — Light Mode (all >= 4.5:1) */
+  --icon-code: #5856D6;
+  --icon-code-bg: rgba(88, 86, 214, 0.11);
+  --icon-markdown: #0066CC;
+  --icon-markdown-bg: rgba(0, 102, 204, 0.11);
+  --icon-image: #8E33A8;
+  --icon-image-bg: rgba(142, 51, 168, 0.11);
+  --icon-media: #C2255C;
+  --icon-media-bg: rgba(194, 37, 92, 0.11);
+  --icon-pdf: #C92A2A;
+  --icon-pdf-bg: rgba(201, 42, 42, 0.11);
+  --icon-archive: #8C5300;
+  --icon-archive-bg: rgba(140, 83, 0, 0.11);
+  --icon-apple: #1D1D1F;
+  --icon-apple-bg: rgba(29, 29, 31, 0.09);
+  --icon-android: #0D7A43;
+  --icon-android-bg: rgba(13, 122, 67, 0.11);
+  --icon-doc: #48484A;
+  --icon-doc-bg: rgba(72, 72, 74, 0.10);
+
+  /* Separators & Shadows — Light Mode */
+  --separator: rgba(60, 60, 67, 0.13);
+  --separator-opaque: #D8D8DF;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.03);
+  --shadow-sheet: 0 20px 60px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.10);
+}
+
+/* Automatic Dark Mode — Base vs Elevated Hierarchy (dark-mode.md) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-canvas: #09090B;
+    --bg-surface: #1C1C1E;
+    --bg-surface-secondary: #242426;
+    --bg-surface-tertiary: #2C2C2E;
+    --bg-surface-elevated: #2C2C2E;
+    --bg-row-hover: rgba(255, 255, 255, 0.045);
+    --bg-row-selected: rgba(64, 156, 255, 0.18);
+
+    --glass-bg: rgba(28, 28, 30, 0.74);
+    --glass-sheet-bg: rgba(44, 44, 46, 0.86);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 28px rgba(0, 0, 0, 0.40);
+    --glass-shadow-scrolled: 0 1px 0 rgba(255, 255, 255, 0.09), 0 12px 32px rgba(0, 0, 0, 0.54);
+    --backdrop-scrim: rgba(0, 0, 0, 0.58);
+
+    --text-primary: #F5F5F7;
+    --text-secondary: #D1D1D6;
+    --text-tertiary: #AEAEB2;
+    --text-on-accent: #04101F;
+    --text-on-danger: #1F0302;
+
+    --accent: #409CFF;
+    --accent-hover: #66B2FF;
+    --accent-active: #268AFF;
+    --accent-text: #7CC0FF;
+    --accent-rgb: 64, 156, 255;
+    --accent-soft: rgba(64, 156, 255, 0.15);
+    --accent-soft-hover: rgba(64, 156, 255, 0.22);
+
+    --danger: #FF8078;
+    --danger-hover: #FF9B94;
+    --danger-soft: rgba(255, 128, 120, 0.12);
+
+    --success: #32D74B;
+    --success-soft: rgba(50, 215, 75, 0.16);
+
+    --warning: #FFB340;
+    --warning-soft: rgba(255, 179, 64, 0.16);
+
+    --folder-tint: #5EB0FF;
+    --folder-bg: rgba(64, 156, 255, 0.16);
+
+    --icon-code: #9D9BFF;
+    --icon-code-bg: rgba(157, 155, 255, 0.16);
+    --icon-markdown: #5EB0FF;
+    --icon-markdown-bg: rgba(94, 176, 255, 0.16);
+    --icon-image: #DA8FFF;
+    --icon-image-bg: rgba(218, 143, 255, 0.16);
+    --icon-media: #FF78A5;
+    --icon-media-bg: rgba(255, 120, 165, 0.16);
+    --icon-pdf: #FF6961;
+    --icon-pdf-bg: rgba(255, 105, 97, 0.16);
+    --icon-archive: #FFB84D;
+    --icon-archive-bg: rgba(255, 184, 77, 0.16);
+    --icon-apple: #F5F5F7;
+    --icon-apple-bg: rgba(245, 245, 247, 0.14);
+    --icon-android: #32D74B;
+    --icon-android-bg: rgba(50, 215, 75, 0.16);
+    --icon-doc: #D1D1D6;
+    --icon-doc-bg: rgba(209, 209, 214, 0.14);
+
+    --separator: rgba(255, 255, 255, 0.11);
+    --separator-opaque: #38383A;
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
+    --shadow-sheet: 0 24px 68px rgba(0, 0, 0, 0.65), 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Reduced Transparency — Opaque Fallback for Liquid Glass (accessibility.md, liquid-glass.md) */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-bg: var(--bg-surface-elevated);
+    --glass-sheet-bg: var(--bg-surface-elevated);
+    --glass-blur: none;
+    --glass-border: var(--separator-opaque);
+  }
+}
+
+/* Increased Contrast — Stronger Borders, Opaque Glass & Maximum Text Separation (accessibility.md) */
+@media (prefers-contrast: more) {
+  :root {
+    --glass-bg: var(--bg-surface-elevated);
+    --glass-sheet-bg: var(--bg-surface-elevated);
+    --glass-blur: none;
+    --glass-border: #76767B;
+    --text-primary: #000000;
+    --text-secondary: #242426;
+    --text-tertiary: #444448;
+    --accent-text: #00387A;
+    --danger: #961616;
+    --danger-hover: #7A1010;
+    --danger-soft: rgba(150, 22, 22, 0.10);
+    --separator: rgba(0, 0, 0, 0.32);
+    --separator-opaque: #8A8A90;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+    --glass-bg: #2C2C2E;
+    --glass-sheet-bg: #2C2C2E;
+    --glass-blur: none;
+    --glass-border: #8E8E93;
+    --text-primary: #FFFFFF;
+    --text-secondary: #E5E5EA;
+    --text-tertiary: #C7C7CC;
+    --accent-text: #99CEFF;
+    --danger: #FF9B94;
+    --danger-hover: #FFB3AD;
+    --danger-soft: rgba(255, 155, 148, 0.14);
+    --separator: rgba(255, 255, 255, 0.32);
+    --separator-opaque: #7A7A80;
+  }
+}
+
+/* Reduced Motion — Disable Springs & Transform Motion (accessibility.md › Cognitive) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-normal: 0.01ms;
+    --duration-sheet: 0.01ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Base Reset & Accessible Focus Ring */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Visible Keyboard Focus Indicator (accessibility.md › Speech, keyboards.md) */
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
